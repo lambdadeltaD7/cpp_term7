@@ -50,7 +50,7 @@ gboolean draw_rand
 (
     GtkWidget *widget,
     cairo_t *cr,
-    gpointer data
+    [[ maybe_unused ]] gpointer data
 )
 {
     if(count <= 1)
@@ -118,7 +118,7 @@ gboolean draw_deform
 (
     GtkWidget *widget,
     cairo_t *cr,
-    gpointer data
+    [[ maybe_unused ]] gpointer data
 )
 {
 
@@ -170,7 +170,7 @@ gboolean draw_deform
 gpointer activate
 (
     GtkApplication *app,
-    gpointer user_data
+    [[ maybe_unused ]] gpointer user_data
 )
 {
     GtkWidget *window;
@@ -203,7 +203,7 @@ void ex1()
     std::mt19937 gen(std::random_device{}());
 	//std::mt19937 gen(7777777777);
 
-    RandomSearch method(200000, gen);
+    RandomSearch method(400000, gen);
 
     
 	std::vector<std::shared_ptr<StoppingCriterion>> stopping_criteria;
@@ -296,7 +296,7 @@ int main
         nullptr
     );
 
-    std::thread calculator(ex2);
+    std::thread calculator(ex1);
 
     g_application_run(
         G_APPLICATION (app),

@@ -9,8 +9,8 @@ using vec = std::vector<double>;
 
 void ex1()
 {
-	// std::mt19937 gen(std::random_device{}());
-	std::mt19937 gen(67);
+    std::mt19937 gen(std::random_device{}());
+	//std::mt19937 gen(67);
 
     RandomSearch method(800000, gen);
 

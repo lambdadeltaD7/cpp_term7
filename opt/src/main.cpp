@@ -9,8 +9,10 @@ using vec = std::vector<double>;
 
 void ex1()
 {
-    std::mt19937 gen(std::random_device{}());
-	//std::mt19937 gen(67);
+    unsigned int seed = std::random_device{}();
+    //unsigned int seed = 7777777;
+    std::mt19937 gen(seed);
+    printf("seed = %u\n", seed);
 
     RandomSearch method(800000, gen);
 

@@ -199,9 +199,11 @@ void ex1()
         G_CALLBACK(draw_rand),
         nullptr
     );
-
-    std::mt19937 gen(std::random_device{}());
-	//std::mt19937 gen(7777777777);
+    
+    unsigned int seed = std::random_device{}();
+    //unsigned int seed = 7777777;
+    std::mt19937 gen(seed);
+    printf("seed = %u\n", seed);
 
     RandomSearch method(400000, gen);
 

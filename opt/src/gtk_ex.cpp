@@ -298,7 +298,7 @@ int main
         nullptr
     );
 
-    std::thread calculator(ex1);
+    std::thread calculator(ex2);
 
     g_application_run(
         G_APPLICATION (app),

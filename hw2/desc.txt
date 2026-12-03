@@ -1,0 +1,10 @@
+we have text file and set
+read the text and tokenize+toLower
+check if the word in set
+if no
+1) add to set
+2) nothing
+3) choose from similar(???) words  and replace
+use levinshtein dist (try to find from diiff by 1)
+do this using data_structs map,set
+output = edit text and set

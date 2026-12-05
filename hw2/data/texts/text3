@@ -1,0 +1,4 @@
+router switch interface router
+vlan interface subnet gateway
+switch firewall gateway router
+protocol subnet firewall vlan

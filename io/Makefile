@@ -1,6 +1,6 @@
-all: prog.x 
+all: prog 
 
-prog.x: 1.cpp
+prog: 1.cpp
 	g++ -g -O0 -Wall -Wextra 1.cpp -o prog
 
 clean:

@@ -41,6 +41,54 @@ std::string str_tolower(std::string s)
 }
 
 
+std::string find_near
+(
+	const std::string& token,
+	const dict_t& dict
+)
+{
+	std::string s;
+	
+	// deletion
+	for (size_t i=0; i<token.size(); ++i)
+	{
+		s = token;
+		s.erase(i, 1);
+		auto res = dict.find(s);
+		if ( res != dict.end() )
+			return res -> second;
+	}
+
+	// replacement
+	for (size_t i=0; i<token.size(); ++i)
+	{
+		for(char c = 'a'; c <= 'z'; ++c)
+		{
+			s = token;
+			s[i] = c;
+			auto res = dict.find(s);
+			if ( res != dict.end() )
+				return res -> second;
+		}
+	}
+
+	// insertion
+	for (size_t i=0; i<=token.size(); ++i)
+	{
+		for(char c = 'a'; c <= 'z'; ++c)
+		{
+			s = token;
+			s.insert(i, 1, c);
+			auto res = dict.find(s);
+			if ( res != dict.end() )
+				return res -> second;
+		}
+	}
+
+	return "";
+}
+
+
 std::string process_token
 (
 	const std::string& token,
@@ -50,6 +98,8 @@ std::string process_token
 {
 	if ( new_dict.find(token) != new_dict.end() )
 		return new_dict[token];
+
+	std::string res;
 
 	switch( method )
 	{
@@ -61,7 +111,8 @@ std::string process_token
 			return new_dict[token];
 
 		case Method::find:
-			throw std::runtime_error("Method::find is not implemented");
+			res = find_near(token, new_dict);
+			return (res != "") ? (res + "_FND") : res;
 		
 		default:
 			throw std::runtime_error("Unknown method in process_token");

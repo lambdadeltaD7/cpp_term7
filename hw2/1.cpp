@@ -1,4 +1,5 @@
 #include <iostream>
+#include <algorithm>
 #include <sstream>
 #include <fstream>
 #include <unordered_map>
@@ -28,6 +29,15 @@ Method char2method(char c)
 		default: 
 			throw std::runtime_error("invalid MODE");
 	}
+}
+
+
+std::string str_tolower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c){ return std::tolower(c); }
+                  );
+    return s;
 }
 
 
@@ -80,7 +90,7 @@ process_text
 		while ( getline(ss_line, token, ' ') )
 		{
 			std::string processed_token = process_token(
-				token,
+				str_tolower(token),
 				method,
 				new_dict	
 			);
@@ -103,12 +113,20 @@ dict_t file2dict(const std::string& filename)
 	dict_t dict;
 	std::string line;
 	std::string key;
+	std::string val;
 	
 	while( getline(f, line) )
 	{
+		if (line.empty())
+			continue;
+
 		std::stringstream ss(line);
 		getline(ss, key, ' ');
-		getline(ss, dict[key], ' ');
+
+		if ( !getline(ss, val , ' ') )
+			throw std::runtime_error("no value for key=" + key);
+
+		dict[str_tolower(key)] = val;
 	}
 	
 	return dict;

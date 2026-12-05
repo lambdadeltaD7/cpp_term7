@@ -4,6 +4,9 @@
 #include <unordered_map>
 
 
+typedef std::unordered_map<std::string, std::string> dict_t;
+
+
 enum class Method
 {
 	nothing,
@@ -32,7 +35,7 @@ std::string process_token
 (
 	const std::string& token,
 	Method method,
-	std::unordered_map<std::string, std::string>& new_dict	
+	dict_t& new_dict	
 )
 {
 	if ( new_dict.find(token) != new_dict.end() )
@@ -56,20 +59,16 @@ std::string process_token
 }
 
 
-std::pair
-<
-	std::string,
-	std::unordered_map<std::string, std::string>
->
+std::pair < std::string, dict_t >
 process_text
 (	
 	const std::string& text,
-	const std::unordered_map<std::string, std::string>& dict,
+	const dict_t& dict,
 	Method method
 )
 {
 	std::string res;
-	std::unordered_map<std::string, std::string> new_dict = dict;
+	dict_t new_dict = dict;
 	
 	std::stringstream ss_text(text);
 	std::string line;
@@ -95,14 +94,13 @@ process_text
 }
 
 
-std::unordered_map<std::string, std::string> 
-file2dict(const std::string& filename)
+dict_t file2dict(const std::string& filename)
 {
 	std::ifstream f(filename);
 	if ( !f.is_open() )
 		throw std::runtime_error("Can't open DICT file: " + filename);
 
-	std::unordered_map<std::string, std::string> dict;
+	dict_t dict;
 	std::string line;
 	std::string key;
 	
@@ -117,25 +115,55 @@ file2dict(const std::string& filename)
 }
 
 
+void print_help(char* argv[])
+{
+	std::cout << "Usage: " << argv[0] << " TEXT DICT [MODE]" << std::endl;	
+	std::cout << "Translate the TEXT using DICT" << std::endl;
+	std::cout << "MODE    what to do if token not in DICT" << std::endl;
+	std::cout << "  nothing    drop the token" << std::endl; 
+	std::cout << "  add        add token to DICT" << std::endl; 
+	std::cout << "  find       try to find similar tokens in DICT" << std::endl; 
+	std::cout << "  Default value: nothing" << std::endl;
+}
+
+
+void print_res
+(
+	const std::string& text, const dict_t& dict,
+	const std::string& new_text, const dict_t& new_dict
+)
+{
+	std::cout << "TEXT:" << std::endl;	
+	std::cout << text << std::endl << std::endl;	
+	std::cout << "DICT:" << std::endl;	
+	for (const auto& [k,v] : dict)
+		std::cout << k << ": " << v << std::endl;
+
+	std::cout << std::endl << std::endl;	
+
+	std::cout << "NEW TEXT:" << std::endl;	
+	std::cout << new_text << std::endl << std::endl;	
+	std::cout << "NEW DICT:" << std::endl;	
+	for (const auto& [k,v] : new_dict)
+		std::cout << k << ": " << v << std::endl;
+}
+
+
 int main(int argc, char* argv[])
 {
 	Method method = Method::nothing;
 	
 	if ( (argc != 3) && (argc != 4) )
 	{
-		std::cout << "Usage: " << argv[0] << " TEXT DICT [MODE]" << std::endl;	
-		std::cout << "Translate the TEXT using DICT" << std::endl;
-		std::cout << "MODE    what to do if token not in DICT" << std::endl;
-		std::cout << "  nothing    drop the token" << std::endl; 
-		std::cout << "  add        add token to DICT" << std::endl; 
-		std::cout << "  find       try to find similar tokens in DICT" << std::endl; 
-		std::cout << "  Default value: nothing" << std::endl;
+		print_help(argv);
 		return 1;
 	}
 	
+
 	try
 	{	
 		std::ifstream text_f(argv[1]);
+
 		if ( !text_f.is_open() )
 			throw std::runtime_error("Can't open TEXT file: " + std::string(argv[1]));
 
@@ -144,27 +172,17 @@ int main(int argc, char* argv[])
 			std::istreambuf_iterator<char>()
 		};	
 
+
 		auto dict = file2dict(argv[2]);
+
 
 		if ( argc == 4 )
 			method = char2method(*argv[3]);
 
-	
+
 		auto [new_text, new_dict] = process_text(text, dict, method);
-
-		std::cout << "TEXT:" << std::endl;	
-		std::cout << text << std::endl << std::endl;	
-		std::cout << "DICT:" << std::endl;	
-		for (const auto& [k,v] : dict)
-			std::cout << k << ": " << v << std::endl;
-
-		std::cout << std::endl << std::endl;	
-
-		std::cout << "NEW TEXT:" << std::endl;	
-		std::cout << new_text << std::endl << std::endl;	
-		std::cout << "NEW DICT:" << std::endl;	
-		for (const auto& [k,v] : new_dict)
-			std::cout << k << ": " << v << std::endl;
+		
+		print_res(text, dict, new_text, new_dict);
 	}
 	catch( const std::exception& e )
 	{

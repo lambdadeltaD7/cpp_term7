@@ -80,14 +80,14 @@ void RandomSearch::optimization_step()
     if (search_res_.iterations == 0)
     {
         search_res_.point = opt_ctxt_.domain->sample(generator_); 
-        search_res_.value = opt_ctxt_.function(search_res_.point);
+        search_res_.value = (*opt_ctxt_.function)(search_res_.point);
     }
 
 	vec& current = search_res_.point;
 	double& current_value = search_res_.value;
 
     vec candidate = opt_ctxt_.domain->sample(generator_);
-    double candidate_value = opt_ctxt_.function(candidate);
+    double candidate_value = (*opt_ctxt_.function)(candidate);
 
     if (candidate_value < current_value) {
         current = std::move(candidate);
@@ -122,7 +122,7 @@ DeformPoly::DeformPoly
 std::vector<Pair> simplex_init(
 	std::size_t n, //dim
 	double t, // vertex_dist
-	const std::function<double(const vec&)>& function
+	const Func& function
 )
 {
 	double sqrt2 = std::sqrt(2);
@@ -152,7 +152,7 @@ void DeformPoly::optimization_step()
 	vec& current = search_res_.point;
 	double& current_value = search_res_.value;
 	std::size_t& iterations = search_res_.iterations;
-    auto& function = opt_ctxt_.function;
+    auto& function = *(opt_ctxt_.function);
 
     if( iterations == 0 )
     {

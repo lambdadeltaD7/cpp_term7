@@ -45,13 +45,5 @@ std::ostream& operator<<
 ); 
 
 
-double f1(const vec& x);
-
-double f2(const vec& x);
-
-double f3(const vec& x);
-
-double f4(const vec& x);
-
 #endif
 

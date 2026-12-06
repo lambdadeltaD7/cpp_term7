@@ -11,6 +11,7 @@
 #include "domains.h"
 #include "stopping_criterion.h"
 #include "utils.h"
+#include "funcs.h"
 
 class StoppingCriterion;
 
@@ -21,7 +22,7 @@ using vec = std::vector<double>;
 struct OptimizationContext
 {
     std::shared_ptr<Domain> domain;
-    std::function<double(const vec&)> function;
+    Func *function;
 	std::vector<std::shared_ptr<StoppingCriterion>> stopping_criteria;
 };
 

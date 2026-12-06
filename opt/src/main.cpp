@@ -1,5 +1,6 @@
 #include "domains.h"
 #include "methods.h"
+#include "funcs.h"
 #include "stopping_criterion.h"
 #include <random>
 
@@ -25,9 +26,7 @@ void ex1()
         vec{-6.0, -5.0},
         vec{5.0, 5.0}
     );
-    opt_ctxt.function = [](const vec& x) {
-                            return f2(x);
-                        };
+    opt_ctxt.function = &funcs[0];
     opt_ctxt.stopping_criteria = stopping_criteria;
 
     method.setup_optimization(opt_ctxt);
@@ -40,7 +39,6 @@ void ex1()
 
     std::cout << '\n' << method.get_search_res() << '\n';
 }
-
 
 void ex2()
 {
@@ -59,9 +57,7 @@ void ex2()
         vec{-6.0, -5.0, -5},
         vec{5.0, 5.0, 6}
     );
-    opt_ctxt.function = [](const vec& x) {
-                            return f4(x);
-                        };
+    opt_ctxt.function = &funcs[2];
     opt_ctxt.stopping_criteria = stopping_criteria;
 
     method.setup_optimization(opt_ctxt);
@@ -78,7 +74,7 @@ void ex2()
 
 int main()
 {
-	ex1();
+	ex2();
 
     return 0;
 }

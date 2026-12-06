@@ -41,6 +41,17 @@ public:
 	bool contains(const vec& point) const override;
 
 	vec sample(std::mt19937& generator) const override;
+	
+	vec lower() const
+	{
+		return lower_;
+	}
+
+	vec upper() const
+	{
+		return upper_;
+	}
+
 };
 
 #endif

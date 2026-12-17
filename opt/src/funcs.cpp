@@ -8,7 +8,8 @@ Func f1(
 	},
 	[](const Rect& r){
 		return vec{0.0, 0.0};
-	}
+	},
+	"f1(x) = x0^2 + x1^2"
 	
 );
 
@@ -21,7 +22,8 @@ Func f2(
 	},
 	[](const Rect& r){
 		return vec{0.0, 0.0};
-	}
+	},
+	"f2(x) = 100*(x1 - x0^2)^2 + (1 - x0)^2"
 	
 );
 
@@ -33,7 +35,8 @@ Func f3(
 	},
 	[](const Rect& r){
 		return vec{0.0, 0.0, 0.0};
-	}
+	},
+	"f3(x) = x0^2 + x1^2 - x2^2"
 	
 );
 
@@ -47,7 +50,8 @@ Func f4(
 	},
 	[](const Rect& r){
 		return vec{0.0, 0.0, 0.0};
-	}
+	},
+	"f4(x) = (x0 - 1)^2 + (x1 + 2)^2 + (x2 - 0.5)^2"
 	
 );
 

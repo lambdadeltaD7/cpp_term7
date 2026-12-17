@@ -311,7 +311,6 @@ std::optional<Func*> get_function(
 {
     struct Match
     {
-        std::size_t index;
         Func* function;
     };
 
@@ -321,7 +320,7 @@ std::optional<Func*> get_function(
         if (funcs[i].dim() > 0 &&
             static_cast<std::size_t>(funcs[i].dim()) == dimension)
         {
-            matches.push_back({i, &funcs[i]});
+            matches.push_back({&funcs[i]});
         }
     }
 
@@ -333,7 +332,7 @@ std::optional<Func*> get_function(
     out << "Available functions for dimension " << dimension << ":\n";
     for (std::size_t i = 0; i < matches.size(); ++i)
     {
-        out << "  " << (i + 1) << ") function #" << matches[i].index
+        out << "  " << (i + 1) << ") " << matches[i].function->to_str()
             << " (dim=" << dimension << ")\n";
     }
 

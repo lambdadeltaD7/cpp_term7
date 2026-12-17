@@ -1,5 +1,6 @@
 #include <vector>
 #include <functional>
+#include <string>
 #include "domains.h"
 
 using vec = std::vector<double>;
@@ -14,16 +15,19 @@ private:
 	int dim_;	
 	std::function<double(const vec&)> callable_;
 	std::function<vec(const Rect&)> find_min_;
+	std::string str_;
 public:
 	Func
 	(
 		int dim,
 		std::function<double(const vec&)> callable,
-		std::function<vec(const Rect&)> find_min
+		std::function<vec(const Rect&)> find_min,
+		const std::string& str
 	):
 		dim_{dim},
 		callable_{callable},
-		find_min_(find_min)
+		find_min_(find_min),
+		str_{str}
 	{};
 
     double operator()(const vec& point) const
@@ -39,6 +43,11 @@ public:
 	int dim() const
 	{
 		return dim_;
+	}
+
+	std::string to_str() const
+	{
+		return str_;
 	}
 };
 

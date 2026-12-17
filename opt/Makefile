@@ -4,7 +4,7 @@ SRC = $(filter-out src/main.cpp src/gtk_ex.cpp,$(wildcard src/*.cpp))
 COMMON_OBJECTS = $(patsubst src/%.cpp,build/%.o,$(SRC))
 
 CXX_FLAGS = -O3 -march=native -Wall -Wextra -I./include
-DEBUG_FLAGS = -O0 -g3 -Wall -Wextra 
+DEBUG_FLAGS = -O0 -g3 -Wall -Wextra -I./include
 
 CLI_TARGET = build/cli
 CLI_OBJECTS = build/main.o $(COMMON_OBJECTS) 
@@ -18,7 +18,7 @@ GTK_LIBS = $(shell pkg-config --libs gtk+-3.0)
 
 
 DEBUG_TARGET = build/debug/cli
-DEBUG_OBJECTS = $(CLI_OBJECTS)
+DEBUG_OBJECTS = build/debug/main.o $(patsubst src/%.cpp,build/debug/%.o,$(SRC))
 DEBUG_DEP = $(DEBUG_OBJECTS:.o=.d)
 
 

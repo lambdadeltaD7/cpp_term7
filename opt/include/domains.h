@@ -20,7 +20,7 @@ public:
     
 	virtual vec sample(std::mt19937& generator) const = 0;
 	
-	char get_dim() const
+	std::size_t get_dim() const
 	{
 		return dim_;
 	}

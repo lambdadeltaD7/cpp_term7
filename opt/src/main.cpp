@@ -1,16 +1,38 @@
 #include <iostream>
+#include <string>
 
-#include "params.h"
-#include "runner.h"
+#include "cli.h"
+#include "gui.h"
+#include "param_utils.h"
 
 
-int main()
+int main(int argc, char** argv)
 {
-    const auto params = get_params();
-    if (!params)
+    while (true)
     {
-        return 0;
-    }
+        std::cout << "Choose interface:\n"
+                  << "  1) CLI\n"
+                  << "  2) GUI\n"
+                  << "Select [1-2]: ";
+        std::cout.flush();
 
-    return run_optimization(*params) ? 0 : 1;
+        std::string line;
+        if (!std::getline(std::cin, line))
+        {
+            return 0;
+        }
+
+        const std::string choice = param_utils::trim(line);
+        if (choice == "1")
+        {
+            return run_cli();
+        }
+
+        if (choice == "2")
+        {
+            return run_gui(argc, argv);
+        }
+
+        std::cout << "Enter 1 or 2.\n";
+    }
 }

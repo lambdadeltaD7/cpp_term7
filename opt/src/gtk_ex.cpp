@@ -14,6 +14,7 @@
 #include <thread>
 #include <vector>
 
+#include "gui.h"
 #include "gui_params.h"
 #include "methods.h"
 
@@ -828,7 +829,7 @@ void activate(
 }
 
 
-int main
+int run_gui
 (
     int argc,
     char **argv

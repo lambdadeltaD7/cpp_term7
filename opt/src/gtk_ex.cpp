@@ -22,6 +22,8 @@ std::vector<vec> points;
 std::vector<vec> poly;
 vec p1;
 vec p2;
+Func* plot_function = nullptr;
+std::shared_ptr<Rect> plot_domain;
 
 GtkWidget* area_pointer = nullptr;
 std::mutex state_mutex;
@@ -222,6 +224,31 @@ void draw_axes_and_ticks(cairo_t* cr, int w, int h)
 }
 
 
+void draw_extrema(cairo_t* cr, int w, int h)
+{
+    if (plot_function == nullptr || !plot_domain)
+    {
+        return;
+    }
+
+    const vec extremum = plot_function->find_min(*plot_domain);
+    if (extremum.size() < 2)
+    {
+        return;
+    }
+
+    const double x = map_x(extremum[0], w);
+    const double y = map_y(extremum[1], h);
+    const double radius = 6.0;
+
+    cairo_save(cr);
+    cairo_set_source_rgb(cr, 0.0, 0.8, 0.0);
+    cairo_arc(cr, x, y, radius, 0, 2 * M_PI);
+    cairo_fill(cr);
+    cairo_restore(cr);
+}
+
+
 gboolean draw_rand
 (
     GtkWidget *widget,
@@ -240,29 +267,26 @@ gboolean draw_rand
 
     draw_axes_and_ticks(cr, w, h);
 
-    if (current_points.size() <= 1)
+    if (current_points.size() > 1)
     {
-        return FALSE;
+        cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+        for (std::size_t i = 0; i + 1 < current_points.size(); ++i)
+        {
+            cairo_move_to(
+                cr,
+                map_x(current_points[i][0], w),
+                map_y(current_points[i][1], h)
+            );
+            cairo_line_to(
+                cr,
+                map_x(current_points[i + 1][0], w),
+                map_y(current_points[i + 1][1], h)
+            );
+        }
+        cairo_stroke(cr);
     }
 
     int radius = 5;
-
-    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
-    for (std::size_t i = 0; i + 1 < current_points.size(); ++i)
-    {
-        cairo_move_to(
-            cr,
-            map_x(current_points[i][0], w),
-            map_y(current_points[i][1], h)
-        );
-        cairo_line_to(
-            cr,
-            map_x(current_points[i + 1][0], w),
-            map_y(current_points[i + 1][1], h)
-        );
-    }
-    cairo_stroke(cr);
-
     for (const vec& point : current_points)
     {
         const double x = map_x(point[0], w);
@@ -274,6 +298,7 @@ gboolean draw_rand
         cairo_fill(cr);
     }
 
+    draw_extrema(cr, w, h);
     return FALSE;
 }
 
@@ -326,6 +351,7 @@ gboolean draw_deform
         cairo_fill(cr);
     }
 
+    draw_extrema(cr, w, h);
     return FALSE;
 }
 
@@ -449,6 +475,8 @@ void activate(
 
     p1 = lower;
     p2 = upper;
+    plot_function = params->function;
+    plot_domain = params->domain;
     {
         std::lock_guard<std::mutex> lock(state_mutex);
         points.clear();

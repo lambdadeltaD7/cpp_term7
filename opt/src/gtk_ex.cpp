@@ -3,9 +3,12 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <iomanip>
 #include <iostream>
 #include <mutex>
 #include <random>
+#include <sstream>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -49,6 +52,24 @@ void sleep_interruptible(std::size_t milliseconds)
 }
 
 
+constexpr double kPlotMargin = 0.15;
+
+
+double map_x(double value, int width)
+{
+    return (value - p1[0]) * (width * (1 - 2 * kPlotMargin))
+            / (p2[0] - p1[0]) + width * kPlotMargin;
+}
+
+
+double map_y(double value, int height)
+{
+    return height * (1 - kPlotMargin)
+            - (value - p1[1]) * (height * (1 - 2 * kPlotMargin))
+            / (p2[1] - p1[1]);
+}
+
+
 void draw_rect
 (
     cairo_t *cr,
@@ -56,22 +77,148 @@ void draw_rect
     double offset_frac
 )
 {
-    int x1 = w * offset_frac;
-    int y1 = h * (1 - offset_frac);
-    int x2 = w * (1 - offset_frac);
-    int y2 = h * offset_frac;
+    double x1 = w * offset_frac;
+    double y1 = h * (1 - offset_frac);
+    double x2 = w * (1 - offset_frac);
+    double y2 = h * offset_frac;
 
-    cairo_move_to(cr, x1, y1);
-    cairo_line_to(cr, x1, y2);
+    cairo_rectangle(cr, x1, y2, x2 - x1, y1 - y2);
+    cairo_stroke(cr);
+}
 
-    cairo_move_to(cr, x1, y2);
-    cairo_line_to(cr, x2, y2);
 
-    cairo_move_to(cr, x2, y2);
-    cairo_line_to(cr, x2, y1);
+std::vector<double> make_ticks(double lower, double upper, int target_count = 5)
+{
+    std::vector<double> ticks;
+    const double range = upper - lower;
+    if (!(range > 0.0) || !std::isfinite(range))
+    {
+        return ticks;
+    }
 
-    cairo_move_to(cr, x2, y1);
-    cairo_line_to(cr, x1, y1);
+    const double rough = range / target_count;
+    const double magnitude = std::pow(10.0, std::floor(std::log10(rough)));
+    const double normalized = rough / magnitude;
+
+    double multiplier = 10.0;
+    if (normalized <= 1.5)
+    {
+        multiplier = 1.0;
+    }
+    else if (normalized <= 3.0)
+    {
+        multiplier = 2.0;
+    }
+    else if (normalized <= 7.0)
+    {
+        multiplier = 5.0;
+    }
+
+    const double step = multiplier * magnitude;
+    const double first = std::ceil((lower - step * 1e-9) / step) * step;
+
+    for (double value = first; value <= upper + step * 1e-9; value += step)
+    {
+        const double tick = std::abs(value) < step * 1e-9 ? 0.0 : value;
+        ticks.push_back(tick);
+
+        if (ticks.size() > 100)
+        {
+            break;
+        }
+    }
+
+    return ticks;
+}
+
+
+std::string format_tick(double value, double step)
+{
+    if (std::abs(value) < step * 1e-9)
+    {
+        return "0";
+    }
+
+    std::ostringstream out;
+    out << std::setprecision(6) << value;
+    return out.str();
+}
+
+
+void draw_axes_and_ticks(cairo_t* cr, int w, int h)
+{
+    draw_rect(cr, w, h, kPlotMargin);
+
+    const double x1 = w * kPlotMargin;
+    const double x2 = w * (1 - kPlotMargin);
+    const double y_top = h * kPlotMargin;
+    const double y_bottom = h * (1 - kPlotMargin);
+
+    cairo_save(cr);
+    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+
+    cairo_set_line_width(cr, 1.5);
+    cairo_move_to(cr, x1, y_top);
+    cairo_line_to(cr, x1, y_bottom);
+    cairo_line_to(cr, x2, y_bottom);
+    cairo_stroke(cr);
+
+    cairo_set_line_width(cr, 1.0);
+    cairo_select_font_face(
+        cr,
+        "Sans",
+        CAIRO_FONT_SLANT_NORMAL,
+        CAIRO_FONT_WEIGHT_NORMAL
+    );
+    cairo_set_font_size(cr, 11.0);
+
+    const std::vector<double> x_ticks = make_ticks(p1[0], p2[0]);
+    const double x_step = x_ticks.size() > 1
+        ? x_ticks[1] - x_ticks[0]
+        : (p2[0] - p1[0]);
+
+    for (const double tick : x_ticks)
+    {
+        const double x = map_x(tick, w);
+        cairo_move_to(cr, x, y_bottom);
+        cairo_line_to(cr, x, y_bottom + 5.0);
+        cairo_stroke(cr);
+
+        const std::string text = format_tick(tick, x_step);
+        cairo_text_extents_t extents;
+        cairo_text_extents(cr, text.c_str(), &extents);
+        cairo_move_to(
+            cr,
+            x - extents.width / 2.0 - extents.x_bearing,
+            y_bottom + 8.0 - extents.y_bearing
+        );
+        cairo_show_text(cr, text.c_str());
+    }
+
+    const std::vector<double> y_ticks = make_ticks(p1[1], p2[1]);
+    const double y_step = y_ticks.size() > 1
+        ? y_ticks[1] - y_ticks[0]
+        : (p2[1] - p1[1]);
+
+    for (const double tick : y_ticks)
+    {
+        const double y = map_y(tick, h);
+        cairo_move_to(cr, x1 - 5.0, y);
+        cairo_line_to(cr, x1, y);
+        cairo_stroke(cr);
+
+        const std::string text = format_tick(tick, y_step);
+        cairo_text_extents_t extents;
+        cairo_text_extents(cr, text.c_str(), &extents);
+        cairo_move_to(
+            cr,
+            x1 - 8.0 - extents.width - extents.x_bearing,
+            y - extents.height / 2.0 - extents.y_bearing
+        );
+        cairo_show_text(cr, text.c_str());
+    }
+
+    cairo_restore(cr);
 }
 
 
@@ -88,58 +235,45 @@ gboolean draw_rand
         current_points = points;
     }
 
+    int w = gtk_widget_get_allocated_width(widget);
+    int h = gtk_widget_get_allocated_height(widget);
+
+    draw_axes_and_ticks(cr, w, h);
+
     if (current_points.size() <= 1)
     {
         return FALSE;
     }
 
-    int w = gtk_widget_get_allocated_width(widget);
-    int h = gtk_widget_get_allocated_height(widget);
-
-    double offset_frac = 0.15;
-    draw_rect(cr, w, h, offset_frac);
-
-    int x;
-    int y;
     int radius = 5;
 
+    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
     for (std::size_t i = 0; i + 1 < current_points.size(); ++i)
     {
-        x = (current_points[i][0] - p1[0]) * (w * (1 - 2 * offset_frac))
-                / (p2[0] - p1[0]) + w * offset_frac;
-
-        y = (current_points[i][1] - p1[1]) * (h * (1 - 2 * offset_frac))
-                / (p2[1] - p1[1]) + h * offset_frac;
-
-        cairo_move_to(cr, x, y);
-
-        x = (current_points[i + 1][0] - p1[0]) * (w * (1 - 2 * offset_frac))
-                / (p2[0] - p1[0]) + w * offset_frac;
-
-        y = (current_points[i + 1][1] - p1[1]) * (h * (1 - 2 * offset_frac))
-                / (p2[1] - p1[1]) + h * offset_frac;
-
-        cairo_line_to(cr, x, y);
+        cairo_move_to(
+            cr,
+            map_x(current_points[i][0], w),
+            map_y(current_points[i][1], h)
+        );
+        cairo_line_to(
+            cr,
+            map_x(current_points[i + 1][0], w),
+            map_y(current_points[i + 1][1], h)
+        );
     }
-
     cairo_stroke(cr);
 
     for (const vec& point : current_points)
     {
-        x = (point[0] - p1[0]) * (w * (1 - 2 * offset_frac))
-                / (p2[0] - p1[0]) + w * offset_frac;
-
-        y = (point[1] - p1[1]) * (h * (1 - 2 * offset_frac))
-                / (p2[1] - p1[1]) + h * offset_frac;
+        const double x = map_x(point[0], w);
+        const double y = map_y(point[1], h);
 
         cairo_move_to(cr, x, y);
-
         cairo_arc(cr, x, y, radius, 0, 2 * M_PI);
         cairo_set_source_rgb(cr, 1.0, 0.0, 0.0);
         cairo_fill(cr);
     }
 
-    cairo_stroke(cr);
     return FALSE;
 }
 
@@ -160,48 +294,38 @@ gboolean draw_deform
     int w = gtk_widget_get_allocated_width(widget);
     int h = gtk_widget_get_allocated_height(widget);
 
-    double offset_frac = 0.15;
-    draw_rect(cr, w, h, offset_frac);
+    draw_axes_and_ticks(cr, w, h);
 
     const std::size_t n = current_poly.size();
-    int x;
-    int y;
 
+    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
     for (std::size_t i = 0; i < n; ++i)
     {
-        x = (current_poly[i][0] - p1[0]) * (w * (1 - 2 * offset_frac))
-                / (p2[0] - p1[0]) + w * offset_frac;
-        y = (current_poly[i][1] - p1[1]) * (h * (1 - 2 * offset_frac))
-                / (p2[1] - p1[1]) + h * offset_frac;
-        cairo_move_to(cr, x, y);
-
-        x = (current_poly[(i + 1) % n][0] - p1[0])
-                * (w * (1 - 2 * offset_frac))
-                / (p2[0] - p1[0]) + w * offset_frac;
-        y = (current_poly[(i + 1) % n][1] - p1[1])
-                * (h * (1 - 2 * offset_frac))
-                / (p2[1] - p1[1]) + h * offset_frac;
-        cairo_line_to(cr, x, y);
+        cairo_move_to(
+            cr,
+            map_x(current_poly[i][0], w),
+            map_y(current_poly[i][1], h)
+        );
+        cairo_line_to(
+            cr,
+            map_x(current_poly[(i + 1) % n][0], w),
+            map_y(current_poly[(i + 1) % n][1], h)
+        );
     }
-
     cairo_stroke(cr);
 
     int radius = 5;
     for (std::size_t i = 0; i < n; ++i)
     {
-        x = (current_poly[i][0] - p1[0]) * (w * (1 - 2 * offset_frac))
-                / (p2[0] - p1[0]) + w * offset_frac;
-        y = (current_poly[i][1] - p1[1]) * (h * (1 - 2 * offset_frac))
-                / (p2[1] - p1[1]) + h * offset_frac;
+        const double x = map_x(current_poly[i][0], w);
+        const double y = map_y(current_poly[i][1], h);
 
         cairo_move_to(cr, x, y);
-
         cairo_arc(cr, x, y, radius, 0, 2 * M_PI);
         cairo_set_source_rgb(cr, 1.0, 0.0, 0.0);
         cairo_fill(cr);
     }
 
-    cairo_stroke(cr);
     return FALSE;
 }
 

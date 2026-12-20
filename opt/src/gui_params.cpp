@@ -13,15 +13,13 @@
 namespace
 {
 
-constexpr int kPageDimension = 0;
-constexpr int kPageBorders = 1;
-constexpr int kPageFunction = 2;
-constexpr int kPageMethod = 3;
-constexpr int kPageParams = 4;
-constexpr int kPageCount = 5;
+constexpr int kPageBorders = 0;
+constexpr int kPageFunction = 1;
+constexpr int kPageMethod = 2;
+constexpr int kPageParams = 3;
+constexpr int kPageCount = 4;
 
 const char* const kPageNames[kPageCount] = {
-    "dimension",
     "borders",
     "function",
     "method",
@@ -36,8 +34,6 @@ struct GuiWizard
     GtkWidget* error_label = nullptr;
     GtkWidget* back_button = nullptr;
     GtkWidget* next_button = nullptr;
-
-    GtkWidget* dimension_entry = nullptr;
 
     GtkWidget* first_entries[2] = {};
     GtkWidget* second_entries[2] = {};
@@ -56,7 +52,7 @@ struct GuiWizard
     GtkWidget* vertex_dist_entry = nullptr;
 
     std::vector<Func*> matches;
-    int page = kPageDimension;
+    int page = kPageBorders;
     OptimizationParams params;
 };
 
@@ -85,7 +81,7 @@ void update_buttons(GuiWizard* wizard)
 {
     gtk_widget_set_sensitive(
         wizard->back_button,
-        wizard->page > kPageDimension
+        wizard->page > kPageBorders
     );
 
     gtk_button_set_label(
@@ -170,40 +166,12 @@ void add_grid_row(
 }
 
 
-GtkWidget* make_dimension_page(GuiWizard* wizard)
-{
-    GtkWidget* page = make_page();
-    gtk_box_pack_start(
-        GTK_BOX(page),
-        make_title("Step 1: Dimension"),
-        FALSE,
-        FALSE,
-        0
-    );
-    gtk_box_pack_start(
-        GTK_BOX(page),
-        make_hint("The GUI supports dimension 2 only."),
-        FALSE,
-        FALSE,
-        0
-    );
-
-    GtkWidget* grid = make_grid();
-    wizard->dimension_entry = make_entry("2");
-    gtk_entry_set_text(GTK_ENTRY(wizard->dimension_entry), "2");
-    add_grid_row(grid, 0, "Dimension:", wizard->dimension_entry);
-    gtk_box_pack_start(GTK_BOX(page), grid, FALSE, FALSE, 0);
-
-    return page;
-}
-
-
 GtkWidget* make_borders_page(GuiWizard* wizard)
 {
     GtkWidget* page = make_page();
     gtk_box_pack_start(
         GTK_BOX(page),
-        make_title("Step 2: Borders"),
+        make_title("Step 1: Borders"),
         FALSE,
         FALSE,
         0
@@ -241,7 +209,7 @@ GtkWidget* make_function_page(GuiWizard* wizard)
     GtkWidget* page = make_page();
     gtk_box_pack_start(
         GTK_BOX(page),
-        make_title("Step 3: Function"),
+        make_title("Step 2: Function"),
         FALSE,
         FALSE,
         0
@@ -280,7 +248,7 @@ GtkWidget* make_method_page(GuiWizard* wizard)
     GtkWidget* page = make_page();
     gtk_box_pack_start(
         GTK_BOX(page),
-        make_title("Step 4: Method"),
+        make_title("Step 3: Method"),
         FALSE,
         FALSE,
         0
@@ -404,7 +372,7 @@ GtkWidget* make_params_page(GuiWizard* wizard)
     GtkWidget* page = make_page();
     gtk_box_pack_start(
         GTK_BOX(page),
-        make_title("Step 5: Method parameters"),
+        make_title("Step 4: Method parameters"),
         FALSE,
         FALSE,
         0
@@ -459,33 +427,6 @@ void on_method_changed(
         GTK_STACK(wizard->params_stack),
         active == 1 ? "deform" : "random"
     );
-}
-
-
-bool validate_dimension(GuiWizard* wizard)
-{
-    const std::string text = entry_text(wizard->dimension_entry);
-    std::size_t dimension = 0;
-
-    if (!param_utils::parse_size(text, dimension) || dimension == 0)
-    {
-        set_error(wizard, "Dimension must be a positive integer.");
-        return false;
-    }
-
-    if (dimension != 2)
-    {
-        set_error(wizard, "The GUI supports dimension 2 only.");
-        return false;
-    }
-
-    if (!param_utils::has_function(dimension))
-    {
-        set_error(wizard, "No functions with dimension 2 are available.");
-        return false;
-    }
-
-    return true;
 }
 
 
@@ -743,8 +684,6 @@ bool validate_current_page(GuiWizard* wizard)
 {
     switch (wizard->page)
     {
-        case kPageDimension:
-            return validate_dimension(wizard);
         case kPageBorders:
             return validate_borders(wizard);
         case kPageFunction:
@@ -765,7 +704,7 @@ void on_back_clicked(
 )
 {
     GuiWizard* wizard = static_cast<GuiWizard*>(data);
-    if (wizard->page > kPageDimension)
+    if (wizard->page > kPageBorders)
     {
         show_page(wizard, wizard->page - 1);
     }
@@ -855,11 +794,6 @@ std::optional<OptimizationParams> get_params_gui(GtkWindow* parent)
 
     gtk_stack_add_named(
         GTK_STACK(wizard.stack),
-        make_dimension_page(&wizard),
-        kPageNames[kPageDimension]
-    );
-    gtk_stack_add_named(
-        GTK_STACK(wizard.stack),
         make_borders_page(&wizard),
         kPageNames[kPageBorders]
     );
@@ -937,7 +871,7 @@ std::optional<OptimizationParams> get_params_gui(GtkWindow* parent)
         wizard.next_button
     );
 
-    show_page(&wizard, kPageDimension);
+    show_page(&wizard, kPageBorders);
     gtk_widget_show_all(wizard.dialog);
 
     const gint response = gtk_dialog_run(GTK_DIALOG(wizard.dialog));

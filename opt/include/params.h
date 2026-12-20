@@ -21,6 +21,7 @@ struct RandomSearchParams
 {
     std::size_t max_iterations = 0;
     unsigned int seed = 0;
+    std::size_t sleep_ms = 50;
 };
 
 
@@ -31,6 +32,7 @@ struct DeformPolyParams
     double beta = 0.5;
     double gamma = 2.0;
     double vertex_dist = 1.0;
+    std::size_t sleep_ms = 100;
 };
 
 

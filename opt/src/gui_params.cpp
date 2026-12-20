@@ -44,12 +44,14 @@ struct GuiWizard
 
     GtkWidget* random_iterations_entry = nullptr;
     GtkWidget* random_seed_entry = nullptr;
+    GtkWidget* random_sleep_entry = nullptr;
 
     GtkWidget* deform_iterations_entry = nullptr;
     GtkWidget* alpha_entry = nullptr;
     GtkWidget* beta_entry = nullptr;
     GtkWidget* gamma_entry = nullptr;
     GtkWidget* vertex_dist_entry = nullptr;
+    GtkWidget* deform_sleep_entry = nullptr;
 
     std::vector<Func*> matches;
     int page = kPageBorders;
@@ -340,6 +342,9 @@ GtkWidget* make_random_params_page(GuiWizard* wizard)
         std::to_string(param_utils::kDefaultRandomIterations).c_str()
     );
     wizard->random_seed_entry = make_entry("blank = random");
+    wizard->random_sleep_entry = make_entry(
+        std::to_string(param_utils::kDefaultRandomSleepMs).c_str()
+    );
 
     add_grid_row(
         grid,
@@ -353,6 +358,13 @@ GtkWidget* make_random_params_page(GuiWizard* wizard)
         1,
         "Random seed (blank = random):",
         wizard->random_seed_entry
+    );
+    add_grid_row(
+        grid,
+        2,
+        "Sleep duration in ms (default: " +
+            std::to_string(param_utils::kDefaultRandomSleepMs) + "):",
+        wizard->random_sleep_entry
     );
 
     gtk_box_pack_start(GTK_BOX(page), grid, FALSE, FALSE, 0);
@@ -379,6 +391,9 @@ GtkWidget* make_deform_params_page(GuiWizard* wizard)
     );
     wizard->vertex_dist_entry = make_entry(
         double_text(param_utils::kDefaultVertexDist).c_str()
+    );
+    wizard->deform_sleep_entry = make_entry(
+        std::to_string(param_utils::kDefaultDeformSleepMs).c_str()
     );
 
     add_grid_row(
@@ -415,6 +430,13 @@ GtkWidget* make_deform_params_page(GuiWizard* wizard)
         "vertex_dist > 0 (default: " +
             double_text(param_utils::kDefaultVertexDist) + "):",
         wizard->vertex_dist_entry
+    );
+    add_grid_row(
+        grid,
+        5,
+        "Sleep duration in ms (default: " +
+            std::to_string(param_utils::kDefaultDeformSleepMs) + "):",
+        wizard->deform_sleep_entry
     );
 
     gtk_box_pack_start(GTK_BOX(page), grid, FALSE, FALSE, 0);
@@ -587,6 +609,32 @@ bool read_size_field(
 }
 
 
+bool read_delay_field(
+    GtkWidget* entry,
+    const std::string& name,
+    std::size_t default_value,
+    std::size_t& value,
+    std::string& error
+)
+{
+    const std::string text = entry_text(entry);
+    if (text.empty())
+    {
+        value = default_value;
+        return true;
+    }
+
+    if (!param_utils::parse_size(text, value))
+    {
+        error = name + " must be a non-negative integer or blank for default " +
+            std::to_string(default_value) + ".";
+        return false;
+    }
+
+    return true;
+}
+
+
 bool read_positive_double_field(
     GtkWidget* entry,
     const std::string& name,
@@ -676,6 +724,12 @@ bool validate_params(GuiWizard* wizard)
                 "Maximum iterations",
                 param_utils::kDefaultRandomIterations,
                 params.max_iterations,
+                error) ||
+            !read_delay_field(
+                wizard->random_sleep_entry,
+                "Sleep duration",
+                param_utils::kDefaultRandomSleepMs,
+                params.sleep_ms,
                 error))
         {
             set_error(wizard, error);
@@ -723,6 +777,12 @@ bool validate_params(GuiWizard* wizard)
             "vertex_dist",
             param_utils::kDefaultVertexDist,
             params.vertex_dist,
+            error) ||
+        !read_delay_field(
+            wizard->deform_sleep_entry,
+            "Sleep duration",
+            param_utils::kDefaultDeformSleepMs,
+            params.sleep_ms,
             error))
     {
         set_error(wizard, error);

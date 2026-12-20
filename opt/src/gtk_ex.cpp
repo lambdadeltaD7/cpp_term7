@@ -26,6 +26,29 @@ std::atomic<bool> stop_requested{false};
 std::thread worker_thread;
 
 
+void sleep_interruptible(std::size_t milliseconds)
+{
+    const auto deadline = std::chrono::steady_clock::now() +
+        std::chrono::milliseconds(milliseconds);
+
+    while (!stop_requested)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= deadline)
+        {
+            break;
+        }
+
+        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+            deadline - now
+        ).count();
+        std::this_thread::sleep_for(
+            std::chrono::milliseconds(remaining < 10 ? remaining : 10)
+        );
+    }
+}
+
+
 void draw_rect
 (
     cairo_t *cr,
@@ -212,9 +235,7 @@ void gui_worker(OptimizationParams params)
                 if (!stop_requested)
                 {
                     gtk_widget_queue_draw(GTK_WIDGET(area_pointer));
-                    std::this_thread::sleep_for(
-                        std::chrono::milliseconds(50)
-                    );
+                    sleep_interruptible(params.random_search.sleep_ms);
                 }
             }
         }
@@ -244,7 +265,7 @@ void gui_worker(OptimizationParams params)
         if (!stop_requested)
         {
             gtk_widget_queue_draw(GTK_WIDGET(area_pointer));
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            sleep_interruptible(params.deform_poly.sleep_ms);
         }
     }
 

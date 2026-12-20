@@ -1,10 +1,12 @@
 #include <gtk/gtk.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <mutex>
 #include <random>
 #include <sstream>
@@ -146,8 +148,180 @@ std::string format_tick(double value, double step)
 }
 
 
+void hsv_to_rgb
+(
+    double hue,
+    double saturation,
+    double value,
+    double& red,
+    double& green,
+    double& blue
+)
+{
+    hue = std::fmod(hue, 360.0);
+    if (hue < 0.0)
+    {
+        hue += 360.0;
+    }
+
+    const double chroma = value * saturation;
+    const double x = chroma *
+        (1.0 - std::abs(std::fmod(hue / 60.0, 2.0) - 1.0));
+    const double m = value - chroma;
+
+    double r = 0.0;
+    double g = 0.0;
+    double b = 0.0;
+
+    if (hue < 60.0)
+    {
+        r = chroma;
+        g = x;
+    }
+    else if (hue < 120.0)
+    {
+        r = x;
+        g = chroma;
+    }
+    else if (hue < 180.0)
+    {
+        g = chroma;
+        b = x;
+    }
+    else if (hue < 240.0)
+    {
+        g = x;
+        b = chroma;
+    }
+    else if (hue < 300.0)
+    {
+        r = x;
+        b = chroma;
+    }
+    else
+    {
+        r = chroma;
+        b = x;
+    }
+
+    red = r + m;
+    green = g + m;
+    blue = b + m;
+}
+
+
+void draw_heatmap(cairo_t* cr, int w, int h)
+{
+    if (plot_function == nullptr || !plot_domain)
+    {
+        return;
+    }
+
+    if (p1.size() < 2 || p2.size() < 2 ||
+        p1[0] == p2[0] || p1[1] == p2[1])
+    {
+        return;
+    }
+
+    const double x1 = w * kPlotMargin;
+    const double x2 = w * (1 - kPlotMargin);
+    const double y_top = h * kPlotMargin;
+    const double y_bottom = h * (1 - kPlotMargin);
+    const double plot_width = x2 - x1;
+    const double plot_height = y_bottom - y_top;
+
+    if (plot_width <= 0.0 || plot_height <= 0.0)
+    {
+        return;
+    }
+
+    constexpr double kChunkPixels = 8.0;
+    const int cols = std::max(
+        1,
+        std::min(120, static_cast<int>(std::ceil(plot_width / kChunkPixels)))
+    );
+    const int rows = std::max(
+        1,
+        std::min(120, static_cast<int>(std::ceil(plot_height / kChunkPixels)))
+    );
+
+    const double domain_width = p2[0] - p1[0];
+    const double domain_height = p2[1] - p1[1];
+    const double cell_width = plot_width / cols;
+    const double cell_height = plot_height / rows;
+
+    std::vector<double> values(static_cast<std::size_t>(cols * rows));
+    double min_value = std::numeric_limits<double>::infinity();
+    double max_value = -std::numeric_limits<double>::infinity();
+
+    for (int row = 0; row < rows; ++row)
+    {
+        const double y = p1[1] +
+            (row + 0.5) * domain_height / rows;
+
+        for (int col = 0; col < cols; ++col)
+        {
+            const double x = p1[0] +
+                (col + 0.5) * domain_width / cols;
+            const double value = (*plot_function)(vec{x, y});
+            const std::size_t index =
+                static_cast<std::size_t>(row * cols + col);
+
+            values[index] = value;
+            min_value = std::min(min_value, value);
+            max_value = std::max(max_value, value);
+        }
+    }
+
+    const double range = max_value - min_value;
+    constexpr double kHeatmapOpacity = 0.35;
+
+    cairo_save(cr);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
+    cairo_rectangle(cr, x1, y_top, plot_width, plot_height);
+    cairo_clip(cr);
+
+    for (int row = 0; row < rows; ++row)
+    {
+        for (int col = 0; col < cols; ++col)
+        {
+            const std::size_t index =
+                static_cast<std::size_t>(row * cols + col);
+            const double normalized = range > 0.0
+                ? (values[index] - min_value) / range
+                : 0.5;
+
+            double red = 0.0;
+            double green = 0.0;
+            double blue = 0.0;
+            hsv_to_rgb(
+                (1.0 - normalized) * 240.0,
+                1.0,
+                1.0,
+                red,
+                green,
+                blue
+            );
+
+            cairo_set_source_rgba(cr, red, green, blue, kHeatmapOpacity);
+            cairo_rectangle(
+                cr,
+                x1 + col * cell_width,
+                y_top + row * cell_height,
+                cell_width,
+                cell_height
+            );
+            cairo_fill(cr);
+        }
+    }
+
+    cairo_restore(cr);
+}
+
+
 void draw_axes_and_ticks(cairo_t* cr, int w, int h)
 {
+    draw_heatmap(cr, w, h);
     draw_rect(cr, w, h, kPlotMargin);
 
     const double x1 = w * kPlotMargin;

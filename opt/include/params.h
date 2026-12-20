@@ -31,7 +31,6 @@ struct DeformPolyParams
     double alpha = 1.0;
     double beta = 0.5;
     double gamma = 2.0;
-    double vertex_dist = 1.0;
     std::size_t sleep_ms = 100;
 };
 

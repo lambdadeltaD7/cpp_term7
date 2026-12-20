@@ -448,18 +448,6 @@ std::optional<DeformPolyParams> get_deform_params(
         break;
     }
 
-    const auto vertex_dist = get_positive_double(
-        in,
-        out,
-        "vertex_dist",
-        kDefaultVertexDist
-    );
-    if (!vertex_dist)
-    {
-        return std::nullopt;
-    }
-    params.vertex_dist = *vertex_dist;
-
     return params;
 }
 

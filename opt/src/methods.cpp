@@ -2,6 +2,8 @@
 #include "stopping_criterion.h"
 #include "utils.h"
 
+#include <limits>
+
 using vec = std::vector<double>;
 
 
@@ -109,15 +111,59 @@ DeformPoly::DeformPoly
 	std::size_t max_iterations,
 	double alpha,
 	double beta,
-	double gamma,
-	double vertex_dist
+	double gamma
 ):
 	IterativeMethod{max_iterations},
 	alpha_{alpha},
 	beta_{beta},
-	gamma_{gamma},
-	vertex_dist_{vertex_dist}
+	gamma_{gamma}
 {}
+
+
+double fitting_vertex_dist(const Domain& domain, std::size_t n)
+{
+	const Rect* rect = dynamic_cast<const Rect*>(&domain);
+	if (rect == nullptr || n == 0)
+	{
+		return 1.0;
+	}
+
+	const vec lower = rect->lower();
+	const vec upper = rect->upper();
+	double min_half_extent = std::numeric_limits<double>::infinity();
+
+	for (std::size_t i = 0; i < n && i < lower.size() && i < upper.size(); ++i)
+	{
+		min_half_extent = std::min(
+			min_half_extent,
+			(upper[i] - lower[i]) / 2.0
+		);
+	}
+
+	if (!(min_half_extent > 0.0) || !std::isfinite(min_half_extent))
+	{
+		return 1.0;
+	}
+
+	const double sqrt2 = std::sqrt(2.0);
+	const double d1 = (std::sqrt(n + 1) + n - 1) / (n * sqrt2);
+	const double d2 = (std::sqrt(n + 1) - 1) / (n * sqrt2);
+	const double mean = (d1 + (n - 1) * d2) / (n + 1);
+	const double max_offset = std::max({
+		std::abs(mean),
+		std::abs(d1 - mean),
+		std::abs(d2 - mean)
+	});
+
+	if (!(max_offset > 0.0))
+	{
+		return 1.0;
+	}
+
+	// Keep a small margin so floating-point rounding stays inside the domain.
+	return 0.9 * min_half_extent / max_offset;
+}
+
 
 std::vector<Pair> simplex_init(
 	std::size_t n, //dim
@@ -167,7 +213,7 @@ void DeformPoly::optimization_step()
         pairs_ = 
             simplex_init(
                 n,
-                vertex_dist_,
+                fitting_vertex_dist(*opt_ctxt_.domain, n),
                 function,
                 opt_ctxt_.domain->center()
             );

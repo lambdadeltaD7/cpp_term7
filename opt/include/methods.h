@@ -79,8 +79,6 @@ private:
 	double alpha_;
 	double beta_;
 	double gamma_;
-	
-	double vertex_dist_;
 
     std::vector<Pair> pairs_;
 
@@ -89,8 +87,7 @@ public:
 		std::size_t max_iterations,
 		double alpha = 1.0,
 		double beta  = 0.5,
-		double gamma = 2.0,
-		double vertex_dist = 1.0
+		double gamma = 2.0
 	);
 
 	void optimization_step() override;

@@ -57,8 +57,7 @@ bool run_optimization(const OptimizationParams& params)
         params.deform_poly.max_iterations,
         params.deform_poly.alpha,
         params.deform_poly.beta,
-        params.deform_poly.gamma,
-        params.deform_poly.vertex_dist
+        params.deform_poly.gamma
     );
 
     return run_method(method, context);

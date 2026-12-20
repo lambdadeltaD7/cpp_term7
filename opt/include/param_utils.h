@@ -21,7 +21,6 @@ inline constexpr std::size_t kDefaultDeformSleepMs = 100;
 inline constexpr double kDefaultAlpha = 1.0;
 inline constexpr double kDefaultBeta = 0.5;
 inline constexpr double kDefaultGamma = 2.0;
-inline constexpr double kDefaultVertexDist = 1.0;
 
 
 std::string trim(const std::string& text);

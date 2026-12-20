@@ -50,7 +50,6 @@ struct GuiWizard
     GtkWidget* alpha_entry = nullptr;
     GtkWidget* beta_entry = nullptr;
     GtkWidget* gamma_entry = nullptr;
-    GtkWidget* vertex_dist_entry = nullptr;
     GtkWidget* deform_sleep_entry = nullptr;
 
     std::vector<Func*> matches;
@@ -389,9 +388,6 @@ GtkWidget* make_deform_params_page(GuiWizard* wizard)
     wizard->gamma_entry = make_entry(
         double_text(param_utils::kDefaultGamma).c_str()
     );
-    wizard->vertex_dist_entry = make_entry(
-        double_text(param_utils::kDefaultVertexDist).c_str()
-    );
     wizard->deform_sleep_entry = make_entry(
         std::to_string(param_utils::kDefaultDeformSleepMs).c_str()
     );
@@ -427,13 +423,6 @@ GtkWidget* make_deform_params_page(GuiWizard* wizard)
     add_grid_row(
         grid,
         4,
-        "vertex_dist > 0 (default: " +
-            double_text(param_utils::kDefaultVertexDist) + "):",
-        wizard->vertex_dist_entry
-    );
-    add_grid_row(
-        grid,
-        5,
         "Sleep duration in ms (default: " +
             std::to_string(param_utils::kDefaultDeformSleepMs) + "):",
         wizard->deform_sleep_entry
@@ -772,12 +761,6 @@ bool validate_params(GuiWizard* wizard)
             error) ||
         !read_beta_field(wizard->beta_entry, params.beta, error) ||
         !read_gamma_field(wizard->gamma_entry, params.gamma, error) ||
-        !read_positive_double_field(
-            wizard->vertex_dist_entry,
-            "vertex_dist",
-            param_utils::kDefaultVertexDist,
-            params.vertex_dist,
-            error) ||
         !read_delay_field(
             wizard->deform_sleep_entry,
             "Sleep duration",

@@ -196,6 +196,18 @@ std::vector<Pair> simplex_init(
 }
 
 
+Pair evaluate_in_domain(
+	const Domain& domain,
+	const Func& function,
+	const vec& point
+)
+{
+	Pair result;
+	result.point = domain.project(point);
+	result.val = function(result.point);
+	return result;
+}
+
 
 void DeformPoly::optimization_step()
 {
@@ -217,12 +229,17 @@ void DeformPoly::optimization_step()
                 function,
                 opt_ctxt_.domain->center()
             );
+
+        for (Pair& pair : pairs_)
+        {
+            pair = evaluate_in_domain(*opt_ctxt_.domain, function, pair.point);
+        }
             
         // initial sort
         std::sort(pairs_.begin(), pairs_.end(), comp);
 
         current = pairs_[0].point;
-	    current_value = function(current);
+	    current_value = pairs_[0].val;
     }
 
 
@@ -235,54 +252,55 @@ void DeformPoly::optimization_step()
     mass_c = mass_c * (1.0 / n);
 
     // reflection
-    vec x_refl = mass_c + alpha_ * (mass_c - pairs_[n].point);
-    double f_refl = function(x_refl);
+    Pair reflected = evaluate_in_domain(
+        *opt_ctxt_.domain,
+        function,
+        mass_c + alpha_ * (mass_c - pairs_[n].point)
+    );
 
-    if (f_refl < pairs_[0].val)
+    if (reflected.val < pairs_[0].val)
     {
         // expansion
-        vec x_exp = mass_c + gamma_ * (x_refl - mass_c);
-        double f_exp = function(x_exp);
+        Pair expanded = evaluate_in_domain(
+            *opt_ctxt_.domain,
+            function,
+            mass_c + gamma_ * (reflected.point - mass_c)
+        );
 
-        if (f_exp < f_refl)
-        {
-            pairs_[n].point = x_exp;
-            pairs_[n].val = f_exp;
-        }
-        else
-        {
-            pairs_[n].point = x_refl;
-            pairs_[n].val = f_refl;
-        }
+        pairs_[n] = expanded.val < reflected.val ? expanded : reflected;
     }
-    else if (f_refl < pairs_[n - 1].val)
+    else if (reflected.val < pairs_[n - 1].val)
     {
-        pairs_[n].point = x_refl;
-        pairs_[n].val = f_refl;
+        pairs_[n] = reflected;
     }
     else
     {
-        const bool outside = f_refl < pairs_[n].val;
-        const vec& contraction_base = outside ? x_refl : pairs_[n].point;
+        const bool outside = reflected.val < pairs_[n].val;
+        const vec& contraction_base = outside ? reflected.point : pairs_[n].point;
 
         // contraction
-        vec x_shr = mass_c + beta_ * (contraction_base - mass_c);
-        double f_shr = function(x_shr);
+        Pair contracted = evaluate_in_domain(
+            *opt_ctxt_.domain,
+            function,
+            mass_c + beta_ * (contraction_base - mass_c)
+        );
 
-        if ((outside && f_shr <= f_refl) ||
-            (!outside && f_shr < pairs_[n].val))
+        if ((outside && contracted.val <= reflected.val) ||
+            (!outside && contracted.val < pairs_[n].val))
         {
-            pairs_[n].point = x_shr;
-            pairs_[n].val = f_shr;
+            pairs_[n] = contracted;
         }
         else
         {
             // reduction: shrink every vertex except the best toward the best
             for (std::size_t i = 1; i <= n; ++i)
             {
-                pairs_[i].point = pairs_[0].point +
-                    0.5 * (pairs_[i].point - pairs_[0].point);
-                pairs_[i].val = function(pairs_[i].point);
+                pairs_[i] = evaluate_in_domain(
+                    *opt_ctxt_.domain,
+                    function,
+                    pairs_[0].point +
+                        0.5 * (pairs_[i].point - pairs_[0].point)
+                );
             }
         }
     }

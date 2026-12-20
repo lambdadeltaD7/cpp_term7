@@ -1,4 +1,5 @@
 #include "domains.h"
+#include <algorithm>
 #include <stdexcept>
 
 
@@ -60,6 +61,23 @@ vec Rect::center() const
 	for (std::size_t i = 0; i < lower_.size(); ++i)
 	{
 		result[i] = lower_[i] + (upper_[i] - lower_[i]) / 2.0;
+	}
+
+	return result;
+}
+
+vec Rect::project(const vec& point) const
+{
+	if (point.size() != lower_.size())
+	{
+		throw std::invalid_argument("dim conflict in project()");
+	}
+
+	vec result(point.size());
+
+	for (std::size_t i = 0; i < point.size(); ++i)
+	{
+		result[i] = std::max(lower_[i], std::min(upper_[i], point[i]));
 	}
 
 	return result;

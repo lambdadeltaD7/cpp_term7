@@ -21,6 +21,8 @@ public:
 	virtual vec sample(std::mt19937& generator) const = 0;
 
 	virtual vec center() const = 0;
+
+	virtual vec project(const vec& point) const = 0;
 	
 	std::size_t get_dim() const
 	{
@@ -45,6 +47,8 @@ public:
 	vec sample(std::mt19937& generator) const override;
 
 	vec center() const override;
+
+	vec project(const vec& point) const override;
 	
 	vec lower() const
 	{

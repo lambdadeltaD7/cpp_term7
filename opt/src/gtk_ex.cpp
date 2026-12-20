@@ -537,10 +537,19 @@ void draw_extrema(cairo_t* cr, int w, int h)
         return;
     }
 
-    const vec extremum = plot_function->find_min(*plot_domain);
+    vec extremum = plot_function->find_min(*plot_domain);
     if (extremum.size() < 2)
     {
         return;
+    }
+
+    const vec lower = plot_domain->lower();
+    const vec upper = plot_domain->upper();
+    for (std::size_t i = 0;
+         i < extremum.size() && i < lower.size() && i < upper.size();
+         ++i)
+    {
+        extremum[i] = std::max(lower[i], std::min(upper[i], extremum[i]));
     }
 
     const double x = map_x(extremum[0], w);

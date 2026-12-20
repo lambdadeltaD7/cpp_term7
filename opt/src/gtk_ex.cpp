@@ -210,6 +210,137 @@ void hsv_to_rgb
 }
 
 
+std::string format_colorbar_value(double value, double step)
+{
+    if (std::abs(value) < step * 1e-9)
+    {
+        return "0";
+    }
+
+    std::ostringstream out;
+    out << std::setprecision(4) << value;
+    return out.str();
+}
+
+
+void draw_colorbar
+(
+    cairo_t* cr,
+    int w,
+    int h,
+    double min_value,
+    double max_value
+)
+{
+    const double x2 = w * (1 - kPlotMargin);
+    const double y_top = h * kPlotMargin;
+    const double y_bottom = h * (1 - kPlotMargin);
+    const double plot_height = y_bottom - y_top;
+    const double right_margin = w * kPlotMargin;
+
+    if (plot_height <= 0.0)
+    {
+        return;
+    }
+
+    const double bar_width = std::min(
+        18.0,
+        std::max(8.0, right_margin * 0.15)
+    );
+    const double bar_x = x2 + std::max(8.0, right_margin * 0.12);
+    const double range = max_value - min_value;
+    const int segments = 128;
+
+    cairo_save(cr);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
+
+    if (range > 0.0)
+    {
+        for (int i = 0; i < segments; ++i)
+        {
+            const double normalized =
+                (static_cast<double>(i) + 0.5) / segments;
+            double red = 0.0;
+            double green = 0.0;
+            double blue = 0.0;
+            hsv_to_rgb(
+                (1.0 - normalized) * 240.0,
+                1.0,
+                1.0,
+                red,
+                green,
+                blue
+            );
+
+            const double segment_height = plot_height / segments;
+            const double y = y_bottom - (i + 1) * segment_height;
+
+            cairo_set_source_rgb(cr, red, green, blue);
+            cairo_rectangle(
+                cr,
+                bar_x,
+                y,
+                bar_width,
+                segment_height + 0.5
+            );
+            cairo_fill(cr);
+        }
+    }
+    else
+    {
+        double red = 0.0;
+        double green = 0.0;
+        double blue = 0.0;
+        hsv_to_rgb(120.0, 1.0, 1.0, red, green, blue);
+        cairo_set_source_rgb(cr, red, green, blue);
+        cairo_rectangle(cr, bar_x, y_top, bar_width, plot_height);
+        cairo_fill(cr);
+    }
+
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
+    cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+    cairo_set_line_width(cr, 1.0);
+    cairo_rectangle(cr, bar_x, y_top, bar_width, plot_height);
+    cairo_stroke(cr);
+
+    cairo_select_font_face(
+        cr,
+        "Sans",
+        CAIRO_FONT_SLANT_NORMAL,
+        CAIRO_FONT_WEIGHT_NORMAL
+    );
+    cairo_set_font_size(cr, 10.0);
+
+    const int tick_intervals = range > 0.0 ? 4 : 1;
+    const double step = range > 0.0 ? range / tick_intervals : 1.0;
+
+    for (int i = 0; i <= tick_intervals; ++i)
+    {
+        const double fraction =
+            static_cast<double>(i) / tick_intervals;
+        const double y = y_bottom - fraction * plot_height;
+        const double value = min_value + fraction * range;
+        const std::string text = format_colorbar_value(value, step);
+
+        cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+        cairo_move_to(cr, bar_x + bar_width, y);
+        cairo_line_to(cr, bar_x + bar_width + 4.0, y);
+        cairo_stroke(cr);
+
+        cairo_text_extents_t extents;
+        cairo_text_extents(cr, text.c_str(), &extents);
+        cairo_move_to(
+            cr,
+            bar_x + bar_width + 7.0 - extents.x_bearing,
+            y - extents.height / 2.0 - extents.y_bearing
+        );
+        cairo_show_text(cr, text.c_str());
+    }
+
+    cairo_restore(cr);
+}
+
+
 void draw_heatmap(cairo_t* cr, int w, int h)
 {
     if (plot_function == nullptr || !plot_domain)
@@ -316,6 +447,8 @@ void draw_heatmap(cairo_t* cr, int w, int h)
     }
 
     cairo_restore(cr);
+
+    draw_colorbar(cr, w, h, min_value, max_value);
 }
 
 

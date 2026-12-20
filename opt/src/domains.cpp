@@ -1,5 +1,5 @@
 #include "domains.h"
-#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 
@@ -77,7 +77,27 @@ vec Rect::project(const vec& point) const
 
 	for (std::size_t i = 0; i < point.size(); ++i)
 	{
-		result[i] = std::max(lower_[i], std::min(upper_[i], point[i]));
+		const double width = upper_[i] - lower_[i];
+		if (width <= 0.0)
+		{
+			result[i] = lower_[i];
+			continue;
+		}
+
+		// Reflect/fold the coordinate back into the interval instead of
+		// clamping it to a bound, so trial points do not stick to borders.
+		const double period = 2.0 * width;
+		double offset = std::fmod(point[i] - lower_[i], period);
+		if (offset < 0.0)
+		{
+			offset += period;
+		}
+		if (offset > width)
+		{
+			offset = period - offset;
+		}
+
+		result[i] = lower_[i] + offset;
 	}
 
 	return result;

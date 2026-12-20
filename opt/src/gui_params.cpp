@@ -38,7 +38,7 @@ struct GuiWizard
     GtkWidget* first_entries[2] = {};
     GtkWidget* second_entries[2] = {};
 
-    GtkWidget* function_combo = nullptr;
+    std::vector<GtkWidget*> function_checks;
     GtkWidget* method_combo = nullptr;
     GtkWidget* params_stack = nullptr;
 
@@ -204,6 +204,29 @@ GtkWidget* make_borders_page(GuiWizard* wizard)
 }
 
 
+void on_function_toggled(GtkToggleButton* button, gpointer data)
+{
+    if (!gtk_toggle_button_get_active(button))
+    {
+        return;
+    }
+
+    GuiWizard* wizard = static_cast<GuiWizard*>(data);
+    for (GtkWidget* check : wizard->function_checks)
+    {
+        if (GTK_WIDGET(check) == GTK_WIDGET(button))
+        {
+            continue;
+        }
+
+        if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check)))
+        {
+            gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check), FALSE);
+        }
+    }
+}
+
+
 GtkWidget* make_function_page(GuiWizard* wizard)
 {
     GtkWidget* page = make_page();
@@ -216,28 +239,60 @@ GtkWidget* make_function_page(GuiWizard* wizard)
     );
     gtk_box_pack_start(
         GTK_BOX(page),
-        make_hint("Choose a function with dimension 2."),
+        make_hint("Check one function with dimension 2."),
         FALSE,
         FALSE,
         0
     );
 
-    wizard->function_combo = gtk_combo_box_text_new();
+    GtkWidget* scrolled = gtk_scrolled_window_new(nullptr, nullptr);
+    gtk_scrolled_window_set_policy(
+        GTK_SCROLLED_WINDOW(scrolled),
+        GTK_POLICY_AUTOMATIC,
+        GTK_POLICY_AUTOMATIC
+    );
+    gtk_scrolled_window_set_shadow_type(
+        GTK_SCROLLED_WINDOW(scrolled),
+        GTK_SHADOW_IN
+    );
+    gtk_widget_set_size_request(scrolled, 400, 180);
+
+    GtkWidget* list = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
+
     for (Func* function : wizard->matches)
     {
-        gtk_combo_box_text_append_text(
-            GTK_COMBO_BOX_TEXT(wizard->function_combo),
+        GtkWidget* row = gtk_list_box_row_new();
+        gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), FALSE);
+
+        GtkWidget* check = gtk_check_button_new_with_label(
             function->to_str().c_str()
         );
+        GtkWidget* label = gtk_bin_get_child(GTK_BIN(check));
+        if (GTK_IS_LABEL(label))
+        {
+            gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
+            gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+        }
+        gtk_widget_set_margin_start(check, 8);
+        gtk_widget_set_margin_end(check, 8);
+        gtk_widget_set_margin_top(check, 6);
+        gtk_widget_set_margin_bottom(check, 6);
+
+        gtk_container_add(GTK_CONTAINER(row), check);
+        gtk_container_add(GTK_CONTAINER(list), row);
+        wizard->function_checks.push_back(check);
+
+        g_signal_connect(
+            check,
+            "toggled",
+            G_CALLBACK(on_function_toggled),
+            wizard
+        );
     }
-    gtk_combo_box_set_active(GTK_COMBO_BOX(wizard->function_combo), 0);
-    gtk_box_pack_start(
-        GTK_BOX(page),
-        wizard->function_combo,
-        FALSE,
-        FALSE,
-        0
-    );
+
+    gtk_container_add(GTK_CONTAINER(scrolled), list);
+    gtk_box_pack_start(GTK_BOX(page), scrolled, TRUE, TRUE, 0);
 
     return page;
 }
@@ -468,19 +523,18 @@ bool validate_borders(GuiWizard* wizard)
 
 bool validate_function(GuiWizard* wizard)
 {
-    const int active = gtk_combo_box_get_active(
-        GTK_COMBO_BOX(wizard->function_combo)
-    );
-
-    if (active < 0 ||
-        static_cast<std::size_t>(active) >= wizard->matches.size())
+    for (std::size_t i = 0; i < wizard->function_checks.size(); ++i)
     {
-        set_error(wizard, "Choose a function.");
-        return false;
+        if (gtk_toggle_button_get_active(
+                GTK_TOGGLE_BUTTON(wizard->function_checks[i])))
+        {
+            wizard->params.function = wizard->matches[i];
+            return true;
+        }
     }
 
-    wizard->params.function = wizard->matches[static_cast<std::size_t>(active)];
-    return true;
+    set_error(wizard, "Choose a function.");
+    return false;
 }
 
 

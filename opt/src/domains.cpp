@@ -53,3 +53,15 @@ vec Rect::sample(std::mt19937& generator) const
 	return point;
 }
 
+vec Rect::center() const
+{
+	vec result(lower_.size());
+
+	for (std::size_t i = 0; i < lower_.size(); ++i)
+	{
+		result[i] = lower_[i] + (upper_[i] - lower_[i]) / 2.0;
+	}
+
+	return result;
+}
+

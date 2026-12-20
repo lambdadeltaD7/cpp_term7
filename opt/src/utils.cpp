@@ -50,13 +50,18 @@ vec operator-(const vec& a, const vec& b)
 
 vec compute_mean(const std::vector<Pair>& pairs)
 {
+	if (pairs.empty())
+	{
+		return {};
+	}
+
 	std::size_t dim = pairs[0].point.size();
 	vec res(dim);
 	
-	for(std::size_t j=0; j+1<pairs.size(); ++j)
-		res += pairs[j].point;
+	for (const Pair& pair : pairs)
+		res += pair.point;
 
-	return res * (1.0 / dim);
+	return res * (1.0 / pairs.size());
 }
 
 

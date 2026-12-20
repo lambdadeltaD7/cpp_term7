@@ -122,7 +122,8 @@ DeformPoly::DeformPoly
 std::vector<Pair> simplex_init(
 	std::size_t n, //dim
 	double t, // vertex_dist
-	const Func& function
+	const Func& function,
+	const vec& center
 )
 {
 	double sqrt2 = std::sqrt(2);
@@ -131,12 +132,18 @@ std::vector<Pair> simplex_init(
 
 	std::vector<Pair> pairs(1 + n);
 	pairs[0].point = vec(n, 0);
-	pairs[0].val = function(pairs[0].point);
     for (std::size_t i=1; i<=n; ++i)
 	{
 		pairs[i].point = vec(n, d2);
 		pairs[i].point[i - 1] = d1;
-		pairs[i].val = function(pairs[i].point);
+	}
+
+	// Shift the simplex so its center of mass is at the domain center.
+	const vec shift = center - compute_mean(pairs);
+	for (Pair& pair : pairs)
+	{
+		pair.point = pair.point + shift;
+		pair.val = function(pair.point);
 	}
 
 	return pairs;
@@ -156,12 +163,13 @@ void DeformPoly::optimization_step()
 
     if( iterations == 0 )
     {
-        // initialize polygon vertices 
+        // initialize polygon vertices
         pairs_ = 
             simplex_init(
                 n,
                 vertex_dist_,
-                function
+                function,
+                opt_ctxt_.domain->center()
             );
             
         // initial sort

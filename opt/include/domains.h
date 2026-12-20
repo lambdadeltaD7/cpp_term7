@@ -19,6 +19,8 @@ public:
     virtual bool contains(const vec& point) const = 0;
     
 	virtual vec sample(std::mt19937& generator) const = 0;
+
+	virtual vec center() const = 0;
 	
 	std::size_t get_dim() const
 	{
@@ -41,6 +43,8 @@ public:
 	bool contains(const vec& point) const override;
 
 	vec sample(std::mt19937& generator) const override;
+
+	vec center() const override;
 	
 	vec lower() const
 	{

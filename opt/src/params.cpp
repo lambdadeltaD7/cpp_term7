@@ -1,43 +1,17 @@
 #include "params.h"
 
-#include <algorithm>
-#include <cerrno>
-#include <charconv>
-#include <cmath>
-#include <cstdlib>
-#include <limits>
 #include <random>
 #include <sstream>
 #include <string>
 #include <vector>
 
-#include "domains.h"
-#include "funcs.h"
+#include "param_utils.h"
 
 
 namespace
 {
 
-constexpr std::size_t kMaxDimension = 1000;
-constexpr std::size_t kDefaultRandomIterations = 100000;
-constexpr std::size_t kDefaultDeformIterations = 100;
-constexpr double kDefaultAlpha = 1.0;
-constexpr double kDefaultBeta = 0.5;
-constexpr double kDefaultGamma = 2.0;
-constexpr double kDefaultVertexDist = 1.0;
-
-
-std::string trim(const std::string& text)
-{
-    const std::size_t first = text.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos)
-    {
-        return {};
-    }
-
-    const std::size_t last = text.find_last_not_of(" \t\r\n");
-    return text.substr(first, last - first + 1);
-}
+using namespace param_utils;
 
 
 std::optional<std::string> read_line(
@@ -56,102 +30,6 @@ std::optional<std::string> read_line(
     }
 
     return trim(line);
-}
-
-
-bool parse_size(const std::string& text, std::size_t& value)
-{
-    if (text.empty())
-    {
-        return false;
-    }
-
-    for (const unsigned char ch : text)
-    {
-        if (ch < '0' || ch > '9')
-        {
-            return false;
-        }
-    }
-
-    unsigned long long parsed = 0;
-    const char* begin = text.data();
-    const char* end = begin + text.size();
-    const auto result = std::from_chars(begin, end, parsed);
-
-    if (result.ec != std::errc{} || result.ptr != end)
-    {
-        return false;
-    }
-
-    if (parsed > std::numeric_limits<std::size_t>::max())
-    {
-        return false;
-    }
-
-    value = static_cast<std::size_t>(parsed);
-    return true;
-}
-
-
-bool parse_unsigned_int(const std::string& text, unsigned int& value)
-{
-    if (text.empty())
-    {
-        return false;
-    }
-
-    for (const unsigned char ch : text)
-    {
-        if (ch < '0' || ch > '9')
-        {
-            return false;
-        }
-    }
-
-    unsigned long long parsed = 0;
-    const char* begin = text.data();
-    const char* end = begin + text.size();
-    const auto result = std::from_chars(begin, end, parsed);
-
-    if (result.ec != std::errc{} || result.ptr != end)
-    {
-        return false;
-    }
-
-    if (parsed > std::numeric_limits<unsigned int>::max())
-    {
-        return false;
-    }
-
-    value = static_cast<unsigned int>(parsed);
-    return true;
-}
-
-
-bool parse_double(const std::string& text, double& value)
-{
-    if (text.empty())
-    {
-        return false;
-    }
-
-    errno = 0;
-    char* end = nullptr;
-    const double parsed = std::strtod(text.c_str(), &end);
-
-    if (end == text.c_str() || *end != '\0' || errno == ERANGE)
-    {
-        return false;
-    }
-
-    if (!std::isfinite(parsed))
-    {
-        return false;
-    }
-
-    value = parsed;
-    return true;
 }
 
 
@@ -262,44 +140,16 @@ std::optional<std::shared_ptr<Rect>> get_borders(
             return std::nullopt;
         }
 
-        vec lower(dimension);
-        vec upper(dimension);
-        bool non_degenerate = true;
-
-        for (std::size_t i = 0; i < dimension; ++i)
+        std::shared_ptr<Rect> rect;
+        std::string error;
+        if (!make_rect(*first, *second, rect, error))
         {
-            lower[i] = std::min((*first)[i], (*second)[i]);
-            upper[i] = std::max((*first)[i], (*second)[i]);
-
-            if (lower[i] == upper[i])
-            {
-                non_degenerate = false;
-            }
-        }
-
-        if (!non_degenerate)
-        {
-            out << "Every coordinate of the two points must differ.\n";
+            out << error << '\n';
             continue;
         }
 
-        return std::make_shared<Rect>(lower, upper);
+        return rect;
     }
-}
-
-
-bool has_function(std::size_t dimension)
-{
-    for (const Func& function : funcs)
-    {
-        if (function.dim() > 0 &&
-            static_cast<std::size_t>(function.dim()) == dimension)
-        {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 
@@ -309,20 +159,7 @@ std::optional<Func*> get_function(
     std::size_t dimension
 )
 {
-    struct Match
-    {
-        Func* function;
-    };
-
-    std::vector<Match> matches;
-    for (std::size_t i = 0; i < funcs.size(); ++i)
-    {
-        if (funcs[i].dim() > 0 &&
-            static_cast<std::size_t>(funcs[i].dim()) == dimension)
-        {
-            matches.push_back({&funcs[i]});
-        }
-    }
+    const std::vector<Func*> matches = matching_functions(dimension);
 
     if (matches.empty())
     {
@@ -332,7 +169,7 @@ std::optional<Func*> get_function(
     out << "Available functions for dimension " << dimension << ":\n";
     for (std::size_t i = 0; i < matches.size(); ++i)
     {
-        out << "  " << (i + 1) << ") " << matches[i].function->to_str()
+        out << "  " << (i + 1) << ") " << matches[i]->to_str()
             << " (dim=" << dimension << ")\n";
     }
 
@@ -357,7 +194,7 @@ std::optional<Func*> get_function(
             continue;
         }
 
-        return matches[choice - 1].function;
+        return matches[choice - 1];
     }
 }
 

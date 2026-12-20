@@ -1,23 +1,29 @@
 #include <gtk/gtk.h>
-#include <stdlib.h>
-#include "domains.h"
-#include "methods.h"
-#include "stopping_criterion.h"
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <iostream>
+#include <mutex>
 #include <random>
 #include <thread>
-#include <chrono>
+#include <vector>
+
+#include "gui_params.h"
+#include "methods.h"
 
 
 using vec = std::vector<double>;
 
-vec points[2026];
+std::vector<vec> points;
 std::vector<vec> poly;
-int count = 0;
+vec p1;
+vec p2;
 
-vec p1 = vec{-6.0, -5.0};
-vec p2 = vec{5.0, 5.0};
-
-void *area_pointer = nullptr;
+GtkWidget* area_pointer = nullptr;
+std::mutex state_mutex;
+std::atomic<bool> stop_requested{false};
+std::thread worker_thread;
 
 
 void draw_rect
@@ -28,8 +34,8 @@ void draw_rect
 )
 {
     int x1 = w * offset_frac;
-    int y1 = h * ( 1 - offset_frac );
-    int x2 = w * ( 1 - offset_frac );
+    int y1 = h * (1 - offset_frac);
+    int x2 = w * (1 - offset_frac);
     int y2 = h * offset_frac;
 
     cairo_move_to(cr, x1, y1);
@@ -50,55 +56,58 @@ gboolean draw_rand
 (
     GtkWidget *widget,
     cairo_t *cr,
-    [[ maybe_unused ]] gpointer data
+    [[maybe_unused]] gpointer data
 )
 {
-    if(count <= 1)
+    std::vector<vec> current_points;
+    {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        current_points = points;
+    }
+
+    if (current_points.size() <= 1)
+    {
         return FALSE;
-    
+    }
+
     int w = gtk_widget_get_allocated_width(widget);
     int h = gtk_widget_get_allocated_height(widget);
 
     double offset_frac = 0.15;
-    draw_rect(
-        cr,
-        w, h,
-        offset_frac
-    );
+    draw_rect(cr, w, h, offset_frac);
 
     int x;
     int y;
     int radius = 5;
-    
-    for (int i = 0; i < count - 1; i++) {
-        x = ( points[i][0] - p1[0] ) * ( w * (1 - 2 * offset_frac) )
-                / ( p2[0] - p1[0] ) + w * offset_frac;
 
-        y = ( points[i][1] - p1[1] ) * ( h * (1 - 2 * offset_frac) )
-                / ( p2[1] - p1[1] ) + h * offset_frac;
+    for (std::size_t i = 0; i + 1 < current_points.size(); ++i)
+    {
+        x = (current_points[i][0] - p1[0]) * (w * (1 - 2 * offset_frac))
+                / (p2[0] - p1[0]) + w * offset_frac;
+
+        y = (current_points[i][1] - p1[1]) * (h * (1 - 2 * offset_frac))
+                / (p2[1] - p1[1]) + h * offset_frac;
 
         cairo_move_to(cr, x, y);
 
+        x = (current_points[i + 1][0] - p1[0]) * (w * (1 - 2 * offset_frac))
+                / (p2[0] - p1[0]) + w * offset_frac;
 
-        x = ( points[ i + 1 ][0] - p1[0] ) * ( w * (1 - 2 * offset_frac) ) 
-                / ( p2[0] - p1[0] ) + w * offset_frac; 
-
-        y = ( points[ i + 1 ][1] - p1[1] ) * ( h * (1 - 2 * offset_frac) ) 
-                / ( p2[1] - p1[1] ) + h * offset_frac;
+        y = (current_points[i + 1][1] - p1[1]) * (h * (1 - 2 * offset_frac))
+                / (p2[1] - p1[1]) + h * offset_frac;
 
         cairo_line_to(cr, x, y);
     }
-    
+
     cairo_stroke(cr);
 
-
-    for (int i = 0; i < count; ++i)
+    for (const vec& point : current_points)
     {
-        x = ( points[i][0] - p1[0] ) * ( w * (1 - 2 * offset_frac) )
-                / ( p2[0] - p1[0] ) + w * offset_frac;
+        x = (point[0] - p1[0]) * (w * (1 - 2 * offset_frac))
+                / (p2[0] - p1[0]) + w * offset_frac;
 
-        y = ( points[i][1] - p1[1] ) * ( h * (1 - 2 * offset_frac) )
-                / ( p2[1] - p1[1] ) + h * offset_frac;
+        y = (point[1] - p1[1]) * (h * (1 - 2 * offset_frac))
+                / (p2[1] - p1[1]) + h * offset_frac;
 
         cairo_move_to(cr, x, y);
 
@@ -110,50 +119,57 @@ gboolean draw_rand
     cairo_stroke(cr);
     return FALSE;
 }
-
-
 
 
 gboolean draw_deform
 (
     GtkWidget *widget,
     cairo_t *cr,
-    [[ maybe_unused ]] gpointer data
+    [[maybe_unused]] gpointer data
 )
 {
-
-    int x;
-    int y;
-    
-    int n = poly.size();
+    std::vector<vec> current_poly;
+    {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        current_poly = poly;
+    }
 
     int w = gtk_widget_get_allocated_width(widget);
     int h = gtk_widget_get_allocated_height(widget);
 
     double offset_frac = 0.15;
-    draw_rect(
-        cr,
-        w, h,
-        offset_frac
-    );
+    draw_rect(cr, w, h, offset_frac);
 
-    for (int i = 0; i < n; i++) {
-        x = ( poly[i][0] - p1[0] ) * ( w * (1 - 2 * offset_frac) ) / ( p2[0] - p1[0] ) + w * offset_frac;
-        y = ( poly[i][1] - p1[1] ) * ( h * (1 - 2 * offset_frac) ) / ( p2[1] - p1[1] ) + h * offset_frac;
+    const std::size_t n = current_poly.size();
+    int x;
+    int y;
+
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        x = (current_poly[i][0] - p1[0]) * (w * (1 - 2 * offset_frac))
+                / (p2[0] - p1[0]) + w * offset_frac;
+        y = (current_poly[i][1] - p1[1]) * (h * (1 - 2 * offset_frac))
+                / (p2[1] - p1[1]) + h * offset_frac;
         cairo_move_to(cr, x, y);
 
-        x = ( poly[ ( i + 1 ) % n ][0] - p1[0] ) * ( w * (1 - 2 * offset_frac) ) / ( p2[0] - p1[0] ) + w * offset_frac;
-        y = ( poly[ ( i + 1 ) % n ][1] - p1[1] ) * ( h * (1 - 2 * offset_frac) ) / ( p2[1] - p1[1] ) + h * offset_frac;
+        x = (current_poly[(i + 1) % n][0] - p1[0])
+                * (w * (1 - 2 * offset_frac))
+                / (p2[0] - p1[0]) + w * offset_frac;
+        y = (current_poly[(i + 1) % n][1] - p1[1])
+                * (h * (1 - 2 * offset_frac))
+                / (p2[1] - p1[1]) + h * offset_frac;
         cairo_line_to(cr, x, y);
     }
 
     cairo_stroke(cr);
 
     int radius = 5;
-    for (int i = 0; i < n; ++i)
+    for (std::size_t i = 0; i < n; ++i)
     {
-        x = ( poly[i][0] - p1[0] ) * ( w * (1 - 2 * offset_frac) ) / ( p2[0] - p1[0] ) + w * offset_frac;
-        y = ( poly[i][1] - p1[1] ) * ( h * (1 - 2 * offset_frac) ) / ( p2[1] - p1[1] ) + h * offset_frac;
+        x = (current_poly[i][0] - p1[0]) * (w * (1 - 2 * offset_frac))
+                / (p2[0] - p1[0]) + w * offset_frac;
+        y = (current_poly[i][1] - p1[1]) * (h * (1 - 2 * offset_frac))
+                / (p2[1] - p1[1]) + h * offset_frac;
 
         cairo_move_to(cr, x, y);
 
@@ -167,114 +183,161 @@ gboolean draw_deform
 }
 
 
-gpointer activate
-(
-    GtkApplication *app,
-    [[ maybe_unused ]] gpointer user_data
+void gui_worker(OptimizationParams params)
+{
+    OptimizationContext context;
+    context.domain = params.domain;
+    context.function = params.function;
+
+    if (params.method == MethodKind::RandomSearch)
+    {
+        std::mt19937 generator(params.random_search.seed);
+        RandomSearch method(
+            params.random_search.max_iterations,
+            generator
+        );
+        method.setup_optimization(context);
+
+        while (!method.is_done() && !stop_requested)
+        {
+            method.optimization_step();
+
+            if (method.is_updated())
+            {
+                {
+                    std::lock_guard<std::mutex> lock(state_mutex);
+                    points.push_back(method.get_search_res().point);
+                }
+
+                if (!stop_requested)
+                {
+                    gtk_widget_queue_draw(GTK_WIDGET(area_pointer));
+                    std::this_thread::sleep_for(
+                        std::chrono::milliseconds(50)
+                    );
+                }
+            }
+        }
+
+        std::cout << '\n' << method.get_search_res() << '\n';
+        return;
+    }
+
+    DeformPoly method(
+        params.deform_poly.max_iterations,
+        params.deform_poly.alpha,
+        params.deform_poly.beta,
+        params.deform_poly.gamma,
+        params.deform_poly.vertex_dist
+    );
+    method.setup_optimization(context);
+
+    while (!method.is_done() && !stop_requested)
+    {
+        method.optimization_step();
+
+        {
+            std::lock_guard<std::mutex> lock(state_mutex);
+            poly = method.get_poly();
+        }
+
+        if (!stop_requested)
+        {
+            gtk_widget_queue_draw(GTK_WIDGET(area_pointer));
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    }
+
+    std::cout << '\n' << method.get_search_res() << '\n';
+}
+
+
+gboolean on_window_delete(
+    [[maybe_unused]] GtkWidget* widget,
+    [[maybe_unused]] GdkEvent* event,
+    [[maybe_unused]] gpointer data
 )
 {
-    GtkWidget *window;
-    window = gtk_application_window_new(app);
+    stop_requested = true;
+    if (worker_thread.joinable())
+    {
+        worker_thread.join();
+    }
+    area_pointer = nullptr;
+    return FALSE;
+}
 
-    GtkWidget *area = gtk_drawing_area_new();    
+
+void activate(
+    GtkApplication* app,
+    [[maybe_unused]] gpointer user_data
+)
+{
+    GtkWidget* window = gtk_application_window_new(app);
+    gtk_window_set_title(GTK_WINDOW(window), "Optimization");
+    gtk_window_set_default_size(GTK_WINDOW(window), 800, 600);
+
+    GtkWidget* area = gtk_drawing_area_new();
     area_pointer = area;
 
-    gtk_container_add(
-        GTK_CONTAINER(window),
-        area
-    );    
-
+    gtk_container_add(GTK_CONTAINER(window), area);
     gtk_widget_show_all(window);
-    
-    return area;
-}
 
-
-void ex1()
-{
-    std::this_thread::sleep_for(std::chrono::seconds(1));
-    g_signal_connect(
-        area_pointer,
-        "draw",
-        G_CALLBACK(draw_rand),
-        nullptr
-    );
-    
-    unsigned int seed = std::random_device{}();
-    //unsigned int seed = 7777777;
-    std::mt19937 gen(seed);
-    printf("seed = %u\n", seed);
-
-    RandomSearch method(400000, gen);
-
-    
-	std::vector<std::shared_ptr<StoppingCriterion>> stopping_criteria;
-	stopping_criteria.emplace_back(std::make_shared<FuncVal>(0.00000001));
-
-    OptimizationContext opt_ctxt;
-    opt_ctxt.domain = std::make_shared<Rect>(p1, p2);
-    opt_ctxt.function = [](const vec& x) {
-                            return f2(x);
-                        };
-    opt_ctxt.stopping_criteria = stopping_criteria;
-
-    method.setup_optimization(opt_ctxt);
-
-    while( !method.is_done() )
+    const auto params = get_params_gui(GTK_WINDOW(window));
+    if (!params || !params->domain || params->function == nullptr)
     {
-        method.optimization_step();
-        if( method.is_updated() )
-        {
-            vec point = method.get_search_res().point;
-            points[count++] = point;
-            gtk_widget_queue_draw(GTK_WIDGET(area_pointer));
-            std::this_thread::sleep_for(std::chrono::milliseconds(300));
-        }
-    }    
+        area_pointer = nullptr;
+        gtk_widget_destroy(window);
+        g_application_quit(G_APPLICATION(app));
+        return;
+    }
 
-    std::cout << '\n' << method.get_search_res() << '\n';
-}
-
-
-void ex2()
-{
-    std::this_thread::sleep_for(std::chrono::seconds(1));
-    g_signal_connect(
-        area_pointer,
-        "draw",
-        G_CALLBACK(draw_deform),
-        nullptr
-    );
-
-	double alpha = 1.0;
-	double beta = 0.5;
-	double gamma = 2;
-	double vertex_dist = 1;
-
-    DeformPoly method(30, alpha, beta, gamma, vertex_dist); 
-
-	std::vector<std::shared_ptr<StoppingCriterion>> stopping_criteria;
-	stopping_criteria.emplace_back(std::make_shared<FuncVal>(0.0000000000001));
-
-    OptimizationContext opt_ctxt;
-    opt_ctxt.domain = std::make_shared<Rect>(p1,p2);
-    opt_ctxt.function = [](const vec& x) {
-                            return f3(x);
-                        };
-    opt_ctxt.stopping_criteria = stopping_criteria;
-
-    method.setup_optimization(opt_ctxt);
-
-    while( !method.is_done() )
+    const vec lower = params->domain->lower();
+    const vec upper = params->domain->upper();
+    if (lower.size() < 2 || upper.size() < 2)
     {
-        method.optimization_step();
+        area_pointer = nullptr;
+        gtk_widget_destroy(window);
+        g_application_quit(G_APPLICATION(app));
+        return;
+    }
+
+    p1 = lower;
+    p2 = upper;
+    {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        points.clear();
         poly.clear();
-        poly = method.get_poly();
-        gtk_widget_queue_draw(GTK_WIDGET(area_pointer));
-        std::this_thread::sleep_for(std::chrono::seconds(1));
-    }    
+    }
+    stop_requested = false;
 
-    std::cout << '\n' << method.get_search_res() << '\n';
+    if (params->method == MethodKind::RandomSearch)
+    {
+        g_signal_connect(
+            area,
+            "draw",
+            G_CALLBACK(draw_rand),
+            nullptr
+        );
+    }
+    else
+    {
+        g_signal_connect(
+            area,
+            "draw",
+            G_CALLBACK(draw_deform),
+            nullptr
+        );
+    }
+
+    g_signal_connect(
+        window,
+        "delete-event",
+        G_CALLBACK(on_window_delete),
+        nullptr
+    );
+
+    worker_thread = std::thread(gui_worker, *params);
 }
 
 
@@ -287,28 +350,29 @@ int main
     GtkApplication *app;
 
     app = gtk_application_new(
-            nullptr,
-            G_APPLICATION_DEFAULT_FLAGS
+        nullptr,
+        G_APPLICATION_DEFAULT_FLAGS
     );
-    
+
     g_signal_connect(
         app,
         "activate",
-        G_CALLBACK (activate), 
+        G_CALLBACK(activate),
         nullptr
     );
 
-    std::thread calculator(ex2);
-
-    g_application_run(
-        G_APPLICATION (app),
+    const int status = g_application_run(
+        G_APPLICATION(app),
         argc,
         argv
     );
-    
-    g_object_unref(app);
-    
-    calculator.join();
 
-    return 0;
+    if (worker_thread.joinable())
+    {
+        worker_thread.join();
+    }
+
+    g_object_unref(app);
+
+    return status;
 }

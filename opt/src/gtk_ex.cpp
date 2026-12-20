@@ -66,9 +66,8 @@ double map_x(double value, int width)
 
 double map_y(double value, int height)
 {
-    return height * (1 - kPlotMargin)
-            - (value - p1[1]) * (height * (1 - 2 * kPlotMargin))
-            / (p2[1] - p1[1]);
+    return (value - p1[1]) * (height * (1 - 2 * kPlotMargin))
+            / (p2[1] - p1[1]) + height * kPlotMargin;
 }
 
 
@@ -80,11 +79,11 @@ void draw_rect
 )
 {
     double x1 = w * offset_frac;
-    double y1 = h * (1 - offset_frac);
+    double y1 = h * offset_frac;
     double x2 = w * (1 - offset_frac);
-    double y2 = h * offset_frac;
+    double y2 = h * (1 - offset_frac);
 
-    cairo_rectangle(cr, x1, y2, x2 - x1, y1 - y2);
+    cairo_rectangle(cr, x1, y1, x2 - x1, y2 - y1);
     cairo_stroke(cr);
 }
 
@@ -160,9 +159,9 @@ void draw_axes_and_ticks(cairo_t* cr, int w, int h)
     cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
 
     cairo_set_line_width(cr, 1.5);
-    cairo_move_to(cr, x1, y_top);
+    cairo_move_to(cr, x2, y_top);
+    cairo_line_to(cr, x1, y_top);
     cairo_line_to(cr, x1, y_bottom);
-    cairo_line_to(cr, x2, y_bottom);
     cairo_stroke(cr);
 
     cairo_set_line_width(cr, 1.0);
@@ -182,8 +181,8 @@ void draw_axes_and_ticks(cairo_t* cr, int w, int h)
     for (const double tick : x_ticks)
     {
         const double x = map_x(tick, w);
-        cairo_move_to(cr, x, y_bottom);
-        cairo_line_to(cr, x, y_bottom + 5.0);
+        cairo_move_to(cr, x, y_top);
+        cairo_line_to(cr, x, y_top - 5.0);
         cairo_stroke(cr);
 
         const std::string text = format_tick(tick, x_step);
@@ -192,7 +191,7 @@ void draw_axes_and_ticks(cairo_t* cr, int w, int h)
         cairo_move_to(
             cr,
             x - extents.width / 2.0 - extents.x_bearing,
-            y_bottom + 8.0 - extents.y_bearing
+            y_top - 8.0 - extents.height - extents.y_bearing
         );
         cairo_show_text(cr, text.c_str());
     }

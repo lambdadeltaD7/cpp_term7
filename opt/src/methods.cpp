@@ -180,19 +180,25 @@ void DeformPoly::optimization_step()
     }
 
 
-    vec mass_c = compute_mean(pairs_);
-    
+    // Centroid of every vertex except the worst one.
+    vec mass_c(n, 0.0);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        mass_c += pairs_[i].point;
+    }
+    mass_c = mass_c * (1.0 / n);
+
     // reflection
-    vec x_refl = mass_c + alpha_ * (mass_c - pairs_[n].point); 
+    vec x_refl = mass_c + alpha_ * (mass_c - pairs_[n].point);
     double f_refl = function(x_refl);
 
     if (f_refl < pairs_[0].val)
     {
         // expansion
-        vec x_exp = mass_c + gamma_ * (x_refl - mass_c); 
+        vec x_exp = mass_c + gamma_ * (x_refl - mass_c);
         double f_exp = function(x_exp);
 
-        if (f_exp < pairs_[0].val)
+        if (f_exp < f_refl)
         {
             pairs_[n].point = x_exp;
             pairs_[n].val = f_exp;
@@ -210,41 +216,33 @@ void DeformPoly::optimization_step()
     }
     else
     {
-        if (f_refl < pairs_[n].val)
-        {
-            pairs_[n].point = x_refl;
-            pairs_[n].val = f_refl;
-        }
+        const bool outside = f_refl < pairs_[n].val;
+        const vec& contraction_base = outside ? x_refl : pairs_[n].point;
 
-        // shrinkin'
-        vec x_shr = mass_c + beta_ * (pairs_[n].point - mass_c);
+        // contraction
+        vec x_shr = mass_c + beta_ * (contraction_base - mass_c);
         double f_shr = function(x_shr);
 
-        if (f_shr < pairs_[n].val)
+        if ((outside && f_shr <= f_refl) ||
+            (!outside && f_shr < pairs_[n].val))
         {
-            pairs_[n].val = f_shr;
             pairs_[n].point = x_shr;
+            pairs_[n].val = f_shr;
         }
-        else 
+        else
         {
-            // reduction
-            for (std::size_t i=0; i<pairs_.size(); ++i)
-                pairs_[i].point = pairs_[0].point + 
+            // reduction: shrink every vertex except the best toward the best
+            for (std::size_t i = 1; i <= n; ++i)
+            {
+                pairs_[i].point = pairs_[0].point +
                     0.5 * (pairs_[i].point - pairs_[0].point);
+                pairs_[i].val = function(pairs_[i].point);
+            }
         }
     }
-    
-    // put pairs_[n] on it's place (do sort)
-    for (std::size_t i=0; i<=n; ++i)
-    {
-        if(pairs_[n].val <= pairs_[i].val)
-        {
-            pairs_.insert(pairs_.begin()+i, pairs_[n]);
-            pairs_.pop_back();
-            break;
-        }
-    }
-    
+
+    std::sort(pairs_.begin(), pairs_.end(), comp);
+
     current = pairs_[0].point;
     current_value = pairs_[0].val;
 	++iterations;
